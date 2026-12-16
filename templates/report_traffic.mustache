@@ -1,0 +1,45 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_turbo/report_traffic
+
+    Learned weekly traffic heat map with quiet windows.
+
+    @copyright 2026 Fliega (https://github.com/Fliega)
+    @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {"days": [{"name": "Monday", "cells": [{"hour": 0, "value": 12, "quiet": true, "level": 1, "load": 0.1}]}], "hours": [{"h": "00"}], "learned": true, "mode": "Learned", "timezone": "Europe/Zurich"}
+}}
+<div class="tturbo" data-region="tturbo-root">
+    <p>{{#str}}trafficintro, tool_turbo, { "mode": {{#quote}}{{mode}}{{/quote}}, "tz": {{#quote}}{{timezone}}{{/quote}} }{{/str}}</p>
+    {{^learned}}<div class="alert alert-info">{{#str}}trafficnotlearned, tool_turbo{{/str}}</div>{{/learned}}
+    <div class="table-responsive">
+    <table class="tturbo-heat">
+        <caption class="visually-hidden">{{#str}}tab_traffic, tool_turbo{{/str}}</caption>
+        <thead><tr><th scope="col"><span class="visually-hidden">{{#str}}day{{/str}}</span></th>{{#hours}}<th scope="col">{{h}}</th>{{/hours}}</tr></thead>
+        <tbody>
+        {{#days}}
+        <tr><th scope="row">{{name}}</th>
+            {{#cells}}<td class="tturbo-heat__cell tturbo-heat__cell--{{level}}{{#quiet}} tturbo-heat__cell--quiet{{/quiet}}" title="{{hour}}:00 · {{value}} · load {{load}}"><span class="visually-hidden">{{hour}}:00 {{value}}{{#quiet}} quiet{{/quiet}}</span></td>{{/cells}}
+        </tr>
+        {{/days}}
+        </tbody>
+    </table>
+    </div>
+    <p class="small text-body-secondary mt-2"><span class="tturbo-legend tturbo-heat__cell--quiet"></span> {{#str}}quietwindow, tool_turbo{{/str}} · {{#str}}trafficlegend, tool_turbo{{/str}}</p>
+</div>

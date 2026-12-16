@@ -1,0 +1,154 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_turbo/dashboard
+
+    Turbo Command Center.
+
+    @copyright 2026 Fliega (https://github.com/Fliega)
+    @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "actionurl": "#", "sesskey": "x", "hasscore": true, "score": 78, "scoreclass": "warn", "dash": 264.6,
+        "circumference": 339.3, "scoretime": "11/12/26, 19:40", "scorehost": "web-01",
+        "categories": [{"name": "Caching", "value": 26, "max": 30, "percent": 87, "low": false}],
+        "advice": [{"text": "OPcache hit rate is below 95 %.", "severity": "warning", "iserror": false, "iswarning": true,
+            "url": "#", "category": "Caching"}], "hasadvice": true,
+        "canbenchmark": true, "canoptimize": true, "queued": 0, "profile": "Standalone all-in-one", "profilekey": "standalone_aio",
+        "profileoverride": false, "detected": "Standalone all-in-one", "confidence": 82, "topologyurl": "#", "warm": true,
+        "shieldactive": false, "shieldscheduled": true, "shieldname": "Statistik Prüfung", "shieldtime": "14/12/26, 08:30",
+        "shieldurl": "#", "engines": [{"key": "warm", "title": "Cache warmer", "state": "good", "isgood": true, "iswarn": false,
+        "isbad": false, "statetext": "Warm", "detail": "Last run 11/12/26", "action": "warm", "actionlabel": "Warm now",
+        "link": "", "linklabel": ""}], "spark": "0,20 300,10", "hasspark": true, "snapshots": [], "hassnapshots": false,
+        "enabled": true, "settingsurl": "#", "profileme": false
+    }
+}}
+<div class="tturbo" data-region="tturbo-root" data-queued="{{queued}}">
+    <div class="tturbo-head d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h2 class="h3 m-0 me-auto">{{#str}}commandcenter, tool_turbo{{/str}}</h2>
+        <a class="tturbo-pill" href="{{topologyurl}}">{{#pix}}i/settings, core{{/pix}}{{profile}}{{#profileoverride}} · {{#str}}manual, tool_turbo{{/str}}{{/profileoverride}}</a>
+        <span class="tturbo-pill tturbo-pill--{{#warm}}good{{/warm}}{{^warm}}warn{{/warm}}">{{#warm}}{{#str}}state_warm, tool_turbo{{/str}}{{/warm}}{{^warm}}{{#str}}state_cold, tool_turbo{{/str}}{{/warm}}</span>
+        {{#shieldactive}}<a class="tturbo-pill tturbo-pill--shield" href="{{shieldurl}}">{{#pix}}i/lock, core{{/pix}}{{#str}}shieldactiveuntil, tool_turbo, {{shieldtime}}{{/str}}</a>{{/shieldactive}}
+        {{#shieldscheduled}}<a class="tturbo-pill" href="{{shieldurl}}">{{#pix}}i/calendar, core{{/pix}}{{shieldname}} · {{shieldtime}}</a>{{/shieldscheduled}}
+        <span class="tturbo-pill" data-region="tturbo-queue" {{^queued}}hidden{{/queued}}>{{#pix}}i/loading_small, core{{/pix}}{{#str}}jobsqueued, tool_turbo{{/str}} <span data-region="tturbo-queuecount">{{queued}}</span></span>
+    </div>
+    {{^enabled}}<div class="alert alert-warning">{{#str}}disabledwarning, tool_turbo, {{settingsurl}}{{/str}}</div>{{/enabled}}
+
+    <div class="tturbo-top">
+        <section class="tturbo-card tturbo-scorecard" aria-labelledby="tturbo-score-title">
+            <h3 class="h6 text-body-secondary" id="tturbo-score-title">{{#str}}speedscore, tool_turbo{{/str}}</h3>
+            <div class="tturbo-gauge tturbo-gauge--{{scoreclass}}">
+                <svg viewBox="0 0 120 120" role="img" aria-label="{{#str}}speedscore, tool_turbo{{/str}}: {{#hasscore}}{{score}}{{/hasscore}}{{^hasscore}}-{{/hasscore}}">
+                    <circle cx="60" cy="60" r="54" class="tturbo-gauge__track"></circle>
+                    <circle cx="60" cy="60" r="54" class="tturbo-gauge__value" stroke-dasharray="{{dash}} {{circumference}}" transform="rotate(-90 60 60)"></circle>
+                </svg>
+                <div class="tturbo-gauge__label"><span class="tturbo-gauge__num">{{#hasscore}}{{score}}{{/hasscore}}{{^hasscore}}–{{/hasscore}}</span><span class="small text-body-secondary">/ 100</span></div>
+            </div>
+            <p class="small text-body-secondary text-center mb-2">{{#hasscore}}{{#str}}measuredon, tool_turbo, { "time": {{#quote}}{{scoretime}}{{/quote}}, "host": {{#quote}}{{scorehost}}{{/quote}} }{{/str}}{{/hasscore}}{{^hasscore}}{{#str}}noscoreyet, tool_turbo{{/str}}{{/hasscore}}</p>
+            {{#canbenchmark}}
+            <form method="post" action="{{actionurl}}" class="d-grid">
+                <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="benchmark">
+                <button type="submit" class="btn btn-primary">{{#pix}}i/reload, core{{/pix}}{{#str}}runbenchmark, tool_turbo{{/str}}</button>
+            </form>
+            {{/canbenchmark}}
+        </section>
+        <section class="tturbo-card" aria-labelledby="tturbo-cat-title">
+            <h3 class="h6 text-body-secondary" id="tturbo-cat-title">{{#str}}scorebreakdown, tool_turbo{{/str}}</h3>
+            <ul class="tturbo-bars list-unstyled mb-3">
+                {{#categories}}
+                <li class="tturbo-bar{{#low}} tturbo-bar--low{{/low}}">
+                    <span class="tturbo-bar__name">{{name}}</span>
+                    <span class="tturbo-bar__track" role="meter" aria-valuemin="0" aria-valuemax="{{max}}" aria-valuenow="{{value}}" aria-label="{{name}}"><span style="width: {{percent}}%"></span></span>
+                    <span class="tturbo-bar__value">{{value}}/{{max}}</span>
+                </li>
+                {{/categories}}
+            </ul>
+            {{#hasspark}}
+            <h3 class="h6 text-body-secondary">{{#str}}scorehistory, tool_turbo{{/str}}</h3>
+            <svg class="tturbo-spark" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="{{#str}}scorehistory, tool_turbo{{/str}}">
+                <polyline points="{{spark}}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>
+            </svg>
+            {{/hasspark}}
+        </section>
+        <section class="tturbo-card tturbo-advice" aria-labelledby="tturbo-advice-title">
+            <h3 class="h6 text-body-secondary" id="tturbo-advice-title">{{#str}}nextbestactions, tool_turbo{{/str}}</h3>
+            {{#hasadvice}}
+            <ol class="list-unstyled mb-0">
+                {{#advice}}
+                <li class="tturbo-advice__item tturbo-advice__item--{{severity}}">
+                    <span class="tturbo-advice__dot" aria-hidden="true"></span>
+                    <div><span class="small text-body-secondary">{{category}}</span><br><a href="{{url}}">{{text}}</a></div>
+                </li>
+                {{/advice}}
+            </ol>
+            {{/hasadvice}}
+            {{^hasadvice}}<p class="text-body-secondary mb-0">{{#hasscore}}{{#str}}noadvice, tool_turbo{{/str}}{{/hasscore}}{{^hasscore}}{{#str}}runbenchmarkfirst, tool_turbo{{/str}}{{/hasscore}}</p>{{/hasadvice}}
+        </section>
+    </div>
+
+    <h3 class="h5 mt-4 mb-3">{{#str}}engines, tool_turbo{{/str}}</h3>
+    <div class="tturbo-engines">
+        {{#engines}}
+        <section class="tturbo-card tturbo-engine" aria-labelledby="tturbo-engine-{{key}}">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="tturbo-dot tturbo-dot--{{state}}" aria-hidden="true"></span>
+                <h4 class="h6 m-0" id="tturbo-engine-{{key}}">{{title}}</h4>
+            </div>
+            <p class="mb-1 fw-semibold">{{statetext}}</p>
+            <p class="small text-body-secondary mb-2">{{detail}}</p>
+            <div class="d-flex flex-wrap gap-2 mt-auto">
+                {{#action}}
+                <form method="post" action="{{actionurl}}" class="m-0">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="{{action}}">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">{{actionlabel}}</button>
+                </form>
+                {{/action}}
+                {{#link}}<a class="btn btn-sm btn-outline-secondary" href="{{link}}">{{linklabel}}</a>{{/link}}
+            </div>
+        </section>
+        {{/engines}}
+    </div>
+
+    <section class="tturbo-card mt-4" aria-labelledby="tturbo-changes-title">
+        <h3 class="h6 text-body-secondary" id="tturbo-changes-title">{{#str}}recentchanges, tool_turbo{{/str}}</h3>
+        {{#hassnapshots}}
+        <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th scope="col">{{#str}}time{{/str}}</th><th scope="col">{{#str}}change, tool_turbo{{/str}}</th><th scope="col">{{#str}}target, tool_turbo{{/str}}</th><th scope="col">{{#str}}engine, tool_turbo{{/str}}</th><th scope="col"><span class="visually-hidden">{{#str}}actions{{/str}}</span></th></tr></thead>
+            <tbody>
+            {{#snapshots}}
+            <tr{{#reverted}} class="text-body-secondary"{{/reverted}}>
+                <td class="text-nowrap">{{time}}</td><td>{{type}}</td><td><code>{{target}}</code></td><td>{{source}}</td>
+                <td class="text-end">
+                    {{#canrevert}}
+                    <form method="post" action="{{actionurl}}" class="m-0" data-tturbo-confirm="{{#str}}confirmrollback, tool_turbo{{/str}}">
+                        <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="rollback"><input type="hidden" name="id" value="{{id}}">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">{{#pix}}e/undo, core{{/pix}}{{#str}}undo, tool_turbo{{/str}}</button>
+                    </form>
+                    {{/canrevert}}
+                    {{#reverted}}<span class="badge text-bg-secondary">{{#str}}reverted, tool_turbo{{/str}}</span>{{/reverted}}
+                </td>
+            </tr>
+            {{/snapshots}}
+            </tbody>
+        </table>
+        </div>
+        {{/hassnapshots}}
+        {{^hassnapshots}}<p class="text-body-secondary mb-0">{{#str}}nochanges, tool_turbo{{/str}}</p>{{/hassnapshots}}
+    </section>
+</div>

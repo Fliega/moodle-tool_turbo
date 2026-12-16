@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_turbo/topology_selector
+
+    The five deployment profiles with detected evidence.
+
+    @copyright 2026 Fliega (https://github.com/Fliega)
+    @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {
+        "profiles": [{"id": "standalone_aio", "name": "Standalone all-in-one", "description": "One server.",
+            "strategy": "APCu and local Redis.", "detected": true, "active": true, "match": 100}],
+        "badges": [{"label": "CPU cores", "value": "8"}], "evidence": [{"text": "Database on this server"}],
+        "confidence": 82, "auto": true, "detectedname": "Standalone all-in-one", "actionurl": "#", "sesskey": "x",
+        "canchange": true, "hostname": "web-01"
+    }
+}}
+<div class="tturbo" data-region="tturbo-root">
+    <p class="lead">{{#str}}topologyintro, tool_turbo{{/str}}</p>
+    <section class="tturbo-card mb-3" aria-labelledby="tturbo-detected">
+        <h3 class="h6 text-body-secondary" id="tturbo-detected">{{#str}}detectedon, tool_turbo, {{hostname}}{{/str}}</h3>
+        <ul class="tturbo-badges list-unstyled">
+            {{#badges}}<li><span class="small text-body-secondary">{{label}}</span><strong>{{value}}</strong></li>{{/badges}}
+        </ul>
+        <p class="mb-1">{{#str}}detectedas, tool_turbo, { "name": {{#quote}}{{detectedname}}{{/quote}}, "confidence": {{confidence}} }{{/str}}</p>
+        <ul class="small mb-0">{{#evidence}}<li>{{text}}</li>{{/evidence}}</ul>
+    </section>
+    <form method="post" action="{{actionurl}}">
+        <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="settopology"><input type="hidden" name="returnto" value="topology">
+        <fieldset {{^canchange}}disabled{{/canchange}}>
+            <legend class="visually-hidden">{{#str}}topology, tool_turbo{{/str}}</legend>
+            <label class="tturbo-topo tturbo-topo--auto{{#auto}} tturbo-topo--active{{/auto}}">
+                <input type="radio" class="form-check-input" name="profile" value="auto" {{#auto}}checked{{/auto}}>
+                <span><strong>{{#str}}topology_auto, tool_turbo{{/str}}</strong><br><span class="small text-body-secondary">{{#str}}topology_auto_desc, tool_turbo, {{detectedname}}{{/str}}</span></span>
+            </label>
+            <div class="tturbo-topos">
+                {{#profiles}}
+                <label class="tturbo-topo{{#active}} tturbo-topo--active{{/active}}">
+                    <input type="radio" class="form-check-input" name="profile" value="{{id}}" {{#active}}{{^auto}}checked{{/auto}}{{/active}}>
+                    <span class="tturbo-topo__body">
+                        <span class="d-flex align-items-center gap-2 flex-wrap"><strong>{{name}}</strong>
+                            {{#detected}}<span class="badge text-bg-success">{{#str}}detected, tool_turbo{{/str}}</span>{{/detected}}</span>
+                        <span class="small d-block mb-2">{{description}}</span>
+                        <span class="small text-body-secondary d-block">{{strategy}}</span>
+                        <span class="tturbo-match" aria-label="{{#str}}matchscore, tool_turbo{{/str}}"><span style="width: {{match}}%"></span></span>
+                    </span>
+                </label>
+                {{/profiles}}
+            </div>
+            {{#canchange}}<button type="submit" class="btn btn-primary mt-3">{{#str}}savetopology, tool_turbo{{/str}}</button>{{/canchange}}
+        </fieldset>
+    </form>
+</div>

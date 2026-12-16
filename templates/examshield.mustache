@@ -1,0 +1,73 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_turbo/examshield
+
+    Exam Shield windows, headroom check and schedule form.
+
+    @copyright 2026 Fliega (https://github.com/Fliega)
+    @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {"windows": [{"id": 1, "name": "Statistik Prüfung", "courses": "STAT101", "start": "14/12/26, 08:30", "end": "14/12/26, 11:30", "status": "Scheduled", "isactive": false, "isscheduled": true, "checks": []}], "haswindows": true, "checks": [{"name": "Database connections", "value": "42 / 300", "ok": true}], "headroomok": true, "tasks": [{"name": "\\core\\task\\automated_backup_task"}], "sesskey": "x", "url": "#", "settingsurl": "#", "form": "<form></form>"}
+}}
+<div class="tturbo" data-region="tturbo-root">
+    <p class="lead">{{#str}}examshieldintro, tool_turbo{{/str}}</p>
+    <div class="tturbo-split mb-3">
+        <section class="tturbo-card">
+            <h3 class="h6">{{#str}}headroomnow, tool_turbo{{/str}}</h3>
+            <ul class="list-unstyled mb-2">
+                {{#checks}}<li class="tturbo-check"><span class="tturbo-dot tturbo-dot--{{#ok}}good{{/ok}}{{^ok}}bad{{/ok}}" aria-hidden="true"></span><div>{{name}}: <strong>{{value}}</strong><span class="visually-hidden"> {{#ok}}{{#str}}ok{{/str}}{{/ok}}</span></div></li>{{/checks}}
+            </ul>
+            <p class="small mb-0 {{#headroomok}}text-success{{/headroomok}}{{^headroomok}}text-danger{{/headroomok}}">{{#headroomok}}{{#str}}headroomok, tool_turbo{{/str}}{{/headroomok}}{{^headroomok}}{{#str}}headroomwarn, tool_turbo{{/str}}{{/headroomok}}</p>
+        </section>
+        <section class="tturbo-card">
+            <h3 class="h6">{{#str}}pausedtasks, tool_turbo{{/str}}</h3>
+            <ul class="small mb-2">{{#tasks}}<li><code>{{name}}</code></li>{{/tasks}}</ul>
+            <a class="small" href="{{settingsurl}}">{{#str}}changetasklist, tool_turbo{{/str}}</a>
+        </section>
+    </div>
+    <section class="tturbo-card mb-3">
+        <h3 class="h6">{{#str}}schedulewindow, tool_turbo{{/str}}</h3>
+        {{{form}}}
+    </section>
+    <section class="tturbo-card">
+        <h3 class="h6">{{#str}}windows, tool_turbo{{/str}}</h3>
+        {{#haswindows}}
+        <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th scope="col">{{#str}}name{{/str}}</th><th scope="col">{{#str}}courses{{/str}}</th><th scope="col">{{#str}}windowfrom, tool_turbo{{/str}}</th><th scope="col">{{#str}}windowto, tool_turbo{{/str}}</th><th scope="col">{{#str}}status{{/str}}</th><th scope="col"><span class="visually-hidden">{{#str}}actions{{/str}}</span></th></tr></thead>
+            <tbody>
+            {{#windows}}
+            <tr{{#isactive}} class="table-warning"{{/isactive}}><td>{{name}}</td><td>{{courses}}</td><td class="text-nowrap">{{start}}</td><td class="text-nowrap">{{end}}</td><td>{{status}}</td>
+                <td class="text-end text-nowrap">
+                    {{#isscheduled}}
+                    <form method="post" action="{{url}}" class="d-inline m-0"><input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="arm"><input type="hidden" name="id" value="{{id}}"><button type="submit" class="btn btn-sm btn-warning">{{#str}}armnow, tool_turbo{{/str}}</button></form>
+                    <form method="post" action="{{url}}" class="d-inline m-0" data-tturbo-confirm="{{#str}}confirmdeletewindow, tool_turbo{{/str}}"><input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{id}}"><button type="submit" class="btn btn-sm btn-outline-danger">{{#str}}delete{{/str}}</button></form>
+                    {{/isscheduled}}
+                    {{#isactive}}
+                    <form method="post" action="{{url}}" class="d-inline m-0" data-tturbo-confirm="{{#str}}confirmdisarm, tool_turbo{{/str}}"><input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="disarm"><input type="hidden" name="id" value="{{id}}"><button type="submit" class="btn btn-sm btn-outline-secondary">{{#str}}disarm, tool_turbo{{/str}}</button></form>
+                    {{/isactive}}
+                </td></tr>
+            {{/windows}}
+            </tbody>
+        </table>
+        </div>
+        {{/haswindows}}
+        {{^haswindows}}<p class="text-body-secondary mb-0">{{#str}}nowindows, tool_turbo{{/str}}</p>{{/haswindows}}
+    </section>
+</div>

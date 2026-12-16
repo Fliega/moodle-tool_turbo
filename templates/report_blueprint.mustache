@@ -1,0 +1,54 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_turbo/report_blueprint
+
+    Server configuration blueprint with copy buttons.
+
+    @copyright 2026 Fliega (https://github.com/Fliega)
+    @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {"rows": [{"name": "opcache.memory_consumption", "current": "128", "recommended": "256", "ok": false, "whytext": "Moodle has about 25,000 PHP files."}], "php": "opcache.enable = 1", "redis": "maxmemory 1024mb", "database": "innodb_buffer_pool_size = 4G", "dblabel": "my.cnf"}
+}}
+<div class="tturbo" data-region="tturbo-root">
+    <p>{{#str}}blueprintintro, tool_turbo{{/str}}</p>
+    <div class="table-responsive mb-3">
+    <table class="table table-sm align-middle">
+        <thead><tr><th scope="col">{{#str}}setting, tool_turbo{{/str}}</th><th scope="col">{{#str}}current, tool_turbo{{/str}}</th><th scope="col">{{#str}}recommended, tool_turbo{{/str}}</th><th scope="col">{{#str}}why, tool_turbo{{/str}}</th></tr></thead>
+        <tbody>{{#rows}}<tr><td><code>{{name}}</code></td><td>{{^ok}}<span class="text-danger">{{current}}</span>{{/ok}}{{#ok}}<span class="text-success">{{current}}</span>{{/ok}}</td><td><code>{{recommended}}</code></td><td class="small">{{whytext}}</td></tr>{{/rows}}</tbody>
+    </table>
+    </div>
+    <div class="tturbo-split">
+        <section class="tturbo-card">
+            <div class="d-flex align-items-center mb-2"><h3 class="h6 m-0">php.ini / opcache.ini</h3>
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-action="copytoclipboard" data-clipboard-target="#tturbo-bp-php" data-clipboard-success-message="{{#str}}copied, tool_turbo{{/str}}">{{#str}}copy, tool_turbo{{/str}}</button></div>
+            <pre class="tturbo-code" id="tturbo-bp-php">{{php}}</pre>
+        </section>
+        <section class="tturbo-card">
+            <div class="d-flex align-items-center mb-2"><h3 class="h6 m-0">redis.conf</h3>
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-action="copytoclipboard" data-clipboard-target="#tturbo-bp-redis" data-clipboard-success-message="{{#str}}copied, tool_turbo{{/str}}">{{#str}}copy, tool_turbo{{/str}}</button></div>
+            <pre class="tturbo-code" id="tturbo-bp-redis">{{redis}}</pre>
+        </section>
+        <section class="tturbo-card">
+            <div class="d-flex align-items-center mb-2"><h3 class="h6 m-0">{{dblabel}}</h3>
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-action="copytoclipboard" data-clipboard-target="#tturbo-bp-db" data-clipboard-success-message="{{#str}}copied, tool_turbo{{/str}}">{{#str}}copy, tool_turbo{{/str}}</button></div>
+            <pre class="tturbo-code" id="tturbo-bp-db">{{database}}</pre>
+        </section>
+    </div>
+    <p class="small text-body-secondary mt-2">{{#str}}blueprintnote, tool_turbo{{/str}}</p>
+</div>

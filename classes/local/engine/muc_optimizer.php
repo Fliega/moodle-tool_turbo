@@ -1,0 +1,178 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace tool_turbo\local\engine;
+
+use tool_turbo\local\profiler\cache_inventory;
+use tool_turbo\local\profiler\topology_detector;
+use tool_turbo\local\remediation\snapshot_manager;
+
+/**
+ * Three tier MUC router: node-local APCu, shared Redis, local disk.
+ *
+ * The optimizer only maps definitions to store instances the admin already created in
+ * Site administration > Plugins > Caching. It never creates stores or handles credentials.
+ * Each mapping change is written through snapshot_manager, so the whole plan can be undone
+ * with one click.
+ *
+ * Tier rules per topology:
+ *  - Tier 1 APCu: immutable, read-heavy definitions. Safe on clusters because they only
+ *    change on upgrades and purges, and every purge clears APCu on each node.
+ *  - Tier 2 Redis: mutable definitions every node must see the same way.
+ *  - Tier 3 disk: large, rarely read definitions, so RAM stays for hot data.
+ *
+ * On shared_low hosts without APCu or Redis nothing is remapped: the file store is already
+ * the default and the plan says so. A definition is only mapped to a store that supports
+ * all its requirements (mode, data guarantee, locking), checked through core_cache.
+ *
+ * @package    tool_turbo
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class muc_optimizer {
+
+    /** @var string[] Immutable, read-heavy definitions: node-local RAM. */
+    public const TIER_LOCAL = ['core/string', 'core/langmenu', 'core/databasemeta', 'core/plugin_manager', 'core/plugin_functions',
+        'core/capabilities', 'core/config', 'core/observers', 'core/hooks', 'core/htmlpurifier_definitions', 'core/externalfunctions',
+        'core/navigation_cache', 'core/presignup', 'core/yuimodules', 'core/fontawesomeiconmapping', 'core/theme_usedincontext'];
+
+    /** @var string[] Mutable definitions that must be identical on every node. */
+    public const TIER_SHARED = ['core/coursemodinfo', 'core/completion', 'core/coursecompletion', 'core/grade_categories',
+        'core/coursecat', 'core/coursecattree', 'core/coursecontacts', 'core/courseeditorstate', 'core/calendar_categories',
+        'core/user_favorite_course_content_items', 'core/questiondata', 'core/userselections', 'core/gradesetting',
+        'core/message_time_last_message_between_users', 'core/contextwithinsights', 'core/roledefs'];
+
+    /** @var string[] Large, rarely read definitions: local disk. */
+    public const TIER_DISK = ['core/htmlpurifier', 'core/postprocessedcss', 'core/h5p_content_type_translations',
+        'core/h5p_library_files'];
+
+    /**
+     * Builds the plan for the active topology.
+     *
+     * @param string|null $profile Defaults to the active profile.
+     * @return array{profile: string, changes: array[], unchanged: array[], skipped: array[], stores: array}
+     */
+    public static function plan(?string $profile = null): array {
+        $profile = $profile ?? topology_detector::active_profile();
+        $apcu = cache_inventory::stores_of('apcu', \cache_store::MODE_APPLICATION);
+        $redis = cache_inventory::stores_of('redis', \cache_store::MODE_APPLICATION);
+        $files = cache_inventory::stores_of('file', \cache_store::MODE_APPLICATION);
+        $current = cache_inventory::definition_mappings();
+        $definitions = \core_cache\config::instance()->get_definitions();
+
+        $targets = [];
+        if ($profile !== topology_detector::SHARED_LOW) {
+            foreach (self::TIER_LOCAL as $id) {
+                $targets[$id] = ['tier' => 'local', 'store' => $apcu[0] ?? ($profile === topology_detector::CLUSTER_LB
+                    || $profile === topology_detector::CLOUD_AUTOSCALE ? null : ($redis[0] ?? null))];
+            }
+            foreach (self::TIER_SHARED as $id) {
+                // On a single node APCu is shared by all PHP workers, so it is a valid home for mutable data too.
+                $single = in_array($profile, [topology_detector::STANDALONE_AIO, topology_detector::STANDALONE_EXTDB], true);
+                $targets[$id] = ['tier' => 'shared', 'store' => $redis[0] ?? ($single ? ($apcu[0] ?? null) : null)];
+            }
+        }
+        foreach (self::TIER_DISK as $id) {
+            $targets[$id] = ['tier' => 'disk', 'store' => null];
+        }
+
+        $changes = [];
+        $unchanged = [];
+        $skipped = [];
+        foreach ($targets as $id => $target) {
+            if (!isset($definitions[$id])) {
+                continue;
+            }
+            $definition = $definitions[$id];
+            if ((int)$definition['mode'] !== \cache_store::MODE_APPLICATION) {
+                $skipped[] = ['definition' => $id, 'reason' => 'skip_mode'];
+                continue;
+            }
+            $have = $current[$id] ?? [];
+            if ($target['tier'] === 'disk') {
+                // Disk tier means "back to the default store", which is the local file store.
+                if ($have && !array_intersect($have, $files)) {
+                    $changes[] = ['definition' => $id, 'tier' => 'disk', 'from' => $have, 'to' => []];
+                } else {
+                    $unchanged[] = ['definition' => $id, 'tier' => 'disk', 'store' => $have[0] ?? 'default'];
+                }
+                continue;
+            }
+            if ($target['store'] === null) {
+                $skipped[] = ['definition' => $id, 'reason' => 'skip_nostore', 'tier' => $target['tier']];
+                continue;
+            }
+            if (!self::store_suitable($id, $definition, $target['store'])) {
+                $skipped[] = ['definition' => $id, 'reason' => 'skip_unsuitable', 'tier' => $target['tier']];
+                continue;
+            }
+            if (($have[0] ?? null) === $target['store']) {
+                $unchanged[] = ['definition' => $id, 'tier' => $target['tier'], 'store' => $target['store']];
+                continue;
+            }
+            $changes[] = ['definition' => $id, 'tier' => $target['tier'], 'from' => $have, 'to' => [$target['store']]];
+        }
+        return [
+            'profile' => $profile,
+            'changes' => $changes,
+            'unchanged' => $unchanged,
+            'skipped' => $skipped,
+            'stores' => ['apcu' => $apcu, 'redis' => $redis, 'file' => $files],
+        ];
+    }
+
+    /**
+     * Applies the plan with snapshots.
+     *
+     * @param array|null $plan Defaults to a fresh plan.
+     * @return array{batchid: string, applied: int, failed: array}
+     */
+    public static function apply(?array $plan = null): array {
+        $plan = $plan ?? self::plan();
+        $batch = snapshot_manager::new_batch();
+        $applied = 0;
+        $failed = [];
+        foreach ($plan['changes'] as $change) {
+            try {
+                snapshot_manager::apply('muc_mapping', $change['definition'], $change['to'], 'muc_optimizer', $batch);
+                $applied++;
+            } catch (\Throwable $e) {
+                $failed[] = ['definition' => $change['definition'], 'error' => $e->getMessage()];
+            }
+        }
+        \cache::make('tool_turbo', 'status')->delete('dashboard');
+        return ['batchid' => $batch, 'applied' => $applied, 'failed' => $failed];
+    }
+
+    /**
+     * Whether a store can hold a definition (mode, requirements, locking).
+     *
+     * @param string $id
+     * @param array $definitionarray
+     * @param string $storename
+     * @return bool
+     */
+    public static function store_suitable(string $id, array $definitionarray, string $storename): bool {
+        try {
+            $definition = \core_cache\definition::load($id, $definitionarray);
+            $suitable = \core_cache\helper::get_stores_suitable_for_definition($definition);
+            return array_key_exists($storename, $suitable);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+}

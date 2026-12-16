@@ -1,0 +1,135 @@
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Command Center behaviour: confirmations, job polling, copy buttons, topology cards.
+ *
+ * Every action works without JavaScript (plain POST forms). This module only adds:
+ *  - a confirmation dialog for forms marked with data-tturbo-confirm;
+ *  - polling of tool_turbo_get_status while Turbo jobs wait for cron, with a reload when
+ *    they finish, so admins see the new score without refreshing by hand;
+ *  - Moodle's copy to clipboard behaviour for the blueprint snippets;
+ *  - highlighting of the selected topology card.
+ *
+ * @module     tool_turbo/dashboard
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import Ajax from 'core/ajax';
+import Notification from 'core/notification';
+import {add as addToast} from 'core/toast';
+import {getString} from 'core/str';
+import 'core/copy_to_clipboard';
+
+/** @type {number} Poll interval in milliseconds. */
+const POLL = 10000;
+
+/** @type {number} Stop polling after this many attempts (about 15 minutes). */
+const MAXPOLLS = 90;
+
+/**
+ * Asks for confirmation before submitting marked forms.
+ *
+ * @param {HTMLElement} root
+ */
+const bindConfirmations = (root) => {
+    root.addEventListener('submit', async(e) => {
+        const form = e.target.closest('form[data-tturbo-confirm]');
+        if (!form || form.dataset.tturboConfirmed === '1') {
+            return;
+        }
+        e.preventDefault();
+        try {
+            const title = await getString('confirm', 'core');
+            await Notification.saveCancelPromise(title, form.dataset.tturboConfirm, title);
+            form.dataset.tturboConfirmed = '1';
+            // Resubmit in a new task: browsers ignore requestSubmit() while a submit event is still dispatching.
+            window.setTimeout(() => form.requestSubmit(), 0);
+        } catch {
+            // Cancelled: nothing to do.
+        }
+    });
+};
+
+/**
+ * Polls the status while jobs are queued.
+ *
+ * @param {HTMLElement} root
+ */
+const pollQueue = (root) => {
+    const badge = root.querySelector('[data-region="tturbo-queue"]');
+    const count = root.querySelector('[data-region="tturbo-queuecount"]');
+    let queued = parseInt(root.dataset.queued || '0', 10);
+    if (!badge || queued <= 0) {
+        return;
+    }
+    let polls = 0;
+    const tick = async() => {
+        polls++;
+        try {
+            const [status] = await Promise.all(Ajax.call([{methodname: 'tool_turbo_get_status', args: {}}]));
+            if (status.queued < queued) {
+                addToast(await getString('jobfinished', 'tool_turbo'));
+            }
+            queued = status.queued;
+            count.textContent = queued;
+            if (queued === 0) {
+                badge.hidden = true;
+                window.location.reload();
+                return;
+            }
+        } catch (err) {
+            Notification.exception(err);
+            return;
+        }
+        if (polls < MAXPOLLS && !document.hidden) {
+            window.setTimeout(tick, POLL);
+        }
+    };
+    window.setTimeout(tick, POLL);
+};
+
+/**
+ * Marks the chosen topology card.
+ *
+ * @param {HTMLElement} root
+ */
+const bindTopology = (root) => {
+    root.addEventListener('change', (e) => {
+        if (!e.target.matches('input[name="profile"]')) {
+            return;
+        }
+        root.querySelectorAll('.tturbo-topo').forEach((card) => {
+            card.classList.toggle('tturbo-topo--active', card.contains(e.target));
+        });
+    });
+};
+
+/**
+ * Initialises the module.
+ *
+ * @param {string} selector
+ */
+export const init = (selector) => {
+    const root = document.querySelector(selector);
+    if (!root) {
+        return;
+    }
+    bindConfirmations(root);
+    pollQueue(root);
+    bindTopology(root);
+};

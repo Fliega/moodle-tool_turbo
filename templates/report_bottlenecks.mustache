@@ -1,0 +1,74 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_turbo/report_bottlenecks
+
+    Slowest page types and components from the sampling profiler.
+
+    @copyright 2026 Fliega (https://github.com/Fliega)
+    @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {"pages": [{"pagetype": "mod-quiz-attempt", "component": "mod_quiz", "samples": 120, "avgms": 640, "p95ms": 1400, "maxms": 2900, "avgreads": 180, "avgwrites": 12, "dbshare": 41, "avgmem": 38}], "haspages": true, "components": [{"component": "mod_quiz", "samples": 120, "avgms": 640, "share": 34}], "periods": [{"days": 1, "label": "1 days", "selected": true, "url": "#"}], "profileme": false, "samplerate": "1", "actionurl": "#", "sesskey": "x", "canbenchmark": true}
+}}
+<div class="tturbo" data-region="tturbo-root">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div class="btn-group" role="group" aria-label="{{#str}}period, tool_turbo{{/str}}">
+            {{#periods}}<a class="btn btn-sm {{#selected}}btn-primary{{/selected}}{{^selected}}btn-outline-secondary{{/selected}}" href="{{url}}" {{#selected}}aria-current="true"{{/selected}}>{{label}}</a>{{/periods}}
+        </div>
+        <span class="small text-body-secondary">{{#str}}samplinginfo, tool_turbo, {{samplerate}}{{/str}}</span>
+        {{#canbenchmark}}
+        <form method="post" action="{{actionurl}}" class="ms-auto m-0">
+            <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="profileme">
+            <button type="submit" class="btn btn-sm {{#profileme}}btn-warning{{/profileme}}{{^profileme}}btn-outline-secondary{{/profileme}}" aria-pressed="{{#profileme}}true{{/profileme}}{{^profileme}}false{{/profileme}}">{{#profileme}}{{#str}}profileme_stop, tool_turbo{{/str}}{{/profileme}}{{^profileme}}{{#str}}profileme_start, tool_turbo{{/str}}{{/profileme}}</button>
+        </form>
+        {{/canbenchmark}}
+    </div>
+    {{#haspages}}
+    <div class="tturbo-split tturbo-split--wide">
+        <section class="tturbo-card">
+            <h3 class="h6">{{#str}}slowpages, tool_turbo{{/str}}</h3>
+            <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr><th scope="col">{{#str}}pagetype, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}samples, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}avg, tool_turbo{{/str}}</th><th scope="col" class="text-end">p95</th><th scope="col" class="text-end">{{#str}}dbreadswrites, tool_turbo{{/str}}</th><th scope="col">{{#str}}dbshare, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}memory, tool_turbo{{/str}}</th></tr></thead>
+                <tbody>
+                {{#pages}}
+                <tr><td><code>{{pagetype}}</code><br><span class="small text-body-secondary">{{component}}</span></td>
+                    <td class="text-end">{{samples}}</td><td class="text-end text-nowrap">{{avgms}} ms</td><td class="text-end text-nowrap">{{p95ms}} ms</td>
+                    <td class="text-end text-nowrap">{{avgreads}} / {{avgwrites}}</td>
+                    <td class="text-nowrap"><span class="tturbo-mini" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{dbshare}}" aria-label="{{#str}}dbshare, tool_turbo{{/str}}"><span style="width: {{dbshare}}%"></span></span> <span class="small">{{dbshare}} %</span></td>
+                    <td class="text-end text-nowrap">{{avgmem}} MB</td></tr>
+                {{/pages}}
+                </tbody>
+            </table>
+            </div>
+        </section>
+        <section class="tturbo-card">
+            <h3 class="h6">{{#str}}slowcomponents, tool_turbo{{/str}}</h3>
+            <p class="small text-body-secondary">{{#str}}slowcomponents_desc, tool_turbo{{/str}}</p>
+            <ul class="tturbo-bars tturbo-bars--wide list-unstyled mb-0">
+                {{#components}}
+                <li class="tturbo-bar"><span class="tturbo-bar__name"><code>{{component}}</code></span>
+                    <span class="tturbo-bar__track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{share}}" aria-label="{{component}}"><span style="width: {{share}}%"></span></span>
+                    <span class="tturbo-bar__value">{{share}} %</span></li>
+                {{/components}}
+            </ul>
+        </section>
+    </div>
+    {{/haspages}}
+    {{^haspages}}<div class="tturbo-empty">{{#str}}nosamples_long, tool_turbo{{/str}}</div>{{/haspages}}
+</div>

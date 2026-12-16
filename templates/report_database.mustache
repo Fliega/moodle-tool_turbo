@@ -1,0 +1,75 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_turbo/report_database
+
+    Schema check, table sizes and storage audit.
+
+    @copyright 2026 Fliega (https://github.com/Fliega)
+    @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {"hasfinding": true, "checked": "11/12/26", "missingindexes": 1, "hasissues": true, "issues": [{"table": "logstore_standard_log", "message": "Missing index contextid", "hot": true}], "tables": [{"table": "logstore_standard_log", "rows": 4200000, "datamb": 1800, "indexmb": 900, "freemb": 120, "deadtuples": 0}], "bloat": {"logrows": 4200000, "logoldestdays": 900, "loglifetime": 0, "tasklogrows": 12000, "drafts": 3400, "sessions": 900, "tempmb": 120, "trashmb": 40}, "quiet": false, "dboptimize": false, "actionurl": "#", "sesskey": "x", "canbenchmark": true}
+}}
+<div class="tturbo" data-region="tturbo-root">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="small text-body-secondary">{{#hasfinding}}{{#str}}checkedat, tool_turbo, {{checked}}{{/str}}{{/hasfinding}}{{^hasfinding}}{{#str}}neverrun, tool_turbo{{/str}}{{/hasfinding}}</span>
+        <span class="tturbo-pill tturbo-pill--{{#quiet}}good{{/quiet}}{{^quiet}}muted{{/quiet}}">{{#quiet}}{{#str}}quietnow, tool_turbo{{/str}}{{/quiet}}{{^quiet}}{{#str}}notquietnow, tool_turbo{{/str}}{{/quiet}}</span>
+        {{#canbenchmark}}
+        <form method="post" action="{{actionurl}}" class="ms-auto m-0">
+            <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="audit"><input type="hidden" name="returnto" value="database">
+            <button type="submit" class="btn btn-sm btn-primary">{{#str}}runaudit, tool_turbo{{/str}}</button>
+        </form>
+        {{/canbenchmark}}
+    </div>
+    {{#hasfinding}}
+    <section class="tturbo-card mb-3">
+        <h3 class="h6">{{#str}}schemacheck, tool_turbo{{/str}}</h3>
+        {{#hasissues}}
+        <p class="small">{{#str}}schemacheck_desc, tool_turbo{{/str}}</p>
+        <ul class="small mb-0">{{#issues}}<li>{{#hot}}<span class="badge text-bg-warning">{{#str}}hottable, tool_turbo{{/str}}</span> {{/hot}}<code>{{table}}</code>: {{message}}</li>{{/issues}}</ul>
+        {{/hasissues}}
+        {{^hasissues}}<p class="text-success mb-0">{{#str}}schemaok, tool_turbo{{/str}}</p>{{/hasissues}}
+    </section>
+    <div class="tturbo-split">
+        <section class="tturbo-card">
+            <h3 class="h6">{{#str}}largesttables, tool_turbo{{/str}}</h3>
+            <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th scope="col">{{#str}}table, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}rows, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}datamb, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}indexmb, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}reclaimable, tool_turbo{{/str}}</th></tr></thead>
+                <tbody>{{#tables}}<tr><td><code>{{table}}</code></td><td class="text-end">{{rows}}</td><td class="text-end">{{datamb}}</td><td class="text-end">{{indexmb}}</td><td class="text-end">{{freemb}}{{#deadtuples}} · {{deadtuples}} dead{{/deadtuples}}</td></tr>{{/tables}}</tbody>
+            </table>
+            </div>
+            <p class="small text-body-secondary mt-2 mb-0">{{#dboptimize}}{{#str}}dboptimize_on, tool_turbo{{/str}}{{/dboptimize}}{{^dboptimize}}{{#str}}dboptimize_off, tool_turbo{{/str}}{{/dboptimize}}</p>
+        </section>
+        {{#bloat}}
+        <section class="tturbo-card">
+            <h3 class="h6">{{#str}}storageaudit, tool_turbo{{/str}}</h3>
+            <dl class="tturbo-kv small mb-0">
+                <dt>{{#str}}bloat_log, tool_turbo{{/str}}</dt><dd>{{logrows}} · {{#str}}bloat_oldest, tool_turbo, {{logoldestdays}}{{/str}}</dd>
+                <dt>{{#str}}bloat_loglifetime, tool_turbo{{/str}}</dt><dd>{{#loglifetime}}{{loglifetime}}{{/loglifetime}}{{^loglifetime}}<span class="text-warning">{{#str}}never, tool_turbo{{/str}}</span>{{/loglifetime}}</dd>
+                <dt>{{#str}}bloat_tasklog, tool_turbo{{/str}}</dt><dd>{{tasklogrows}}</dd>
+                <dt>{{#str}}bloat_drafts, tool_turbo{{/str}}</dt><dd>{{drafts}}</dd>
+                <dt>{{#str}}bloat_sessions, tool_turbo{{/str}}</dt><dd>{{sessions}}</dd>
+                <dt>tempdir</dt><dd>{{tempmb}} MB</dd>
+                <dt>trashdir</dt><dd>{{trashmb}} MB</dd>
+            </dl>
+        </section>
+        {{/bloat}}
+    </div>
+    {{/hasfinding}}
+</div>

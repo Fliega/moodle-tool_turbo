@@ -1,0 +1,54 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_turbo/report_media
+
+    Optimised images with before and after size and restore.
+
+    @copyright 2026 Fliega (https://github.com/Fliega)
+    @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+    Example context (json):
+    {"optimised": 214, "saved": "1.2 GB", "pending": 38, "enabled": true, "settingsurl": "#", "hasrows": true, "rows": [{"id": 1, "filename": "Diagramm_Arbeitsgedaechtnis.jpg", "area": "mod_page/content", "before": "4.1 MB", "after": "412 KB", "width": "4000 → 1920 px", "status": "Optimised", "note": "", "canrevert": true, "time": "11/12/26"}], "actionurl": "#", "sesskey": "x", "canoptimize": true}
+}}
+<div class="tturbo" data-region="tturbo-root">
+    <div class="tturbo-stats mb-3">
+        <div><span>{{#str}}media_optimised, tool_turbo{{/str}}</span><strong>{{optimised}}</strong></div>
+        <div><span>{{#str}}media_saved, tool_turbo{{/str}}</span><strong>{{saved}}</strong></div>
+        <div><span>{{#str}}media_waiting, tool_turbo{{/str}}</span><strong>{{pending}}</strong></div>
+    </div>
+    {{^enabled}}<div class="alert alert-info">{{#str}}media_disabled, tool_turbo, {{settingsurl}}{{/str}}</div>{{/enabled}}
+    <p class="small text-body-secondary">{{#str}}media_scope, tool_turbo{{/str}}</p>
+    {{#hasrows}}
+    <div class="table-responsive">
+    <table class="table table-sm align-middle">
+        <thead><tr><th scope="col">{{#str}}file, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}before, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}after, tool_turbo{{/str}}</th><th scope="col">{{#str}}width, tool_turbo{{/str}}</th><th scope="col">{{#str}}status{{/str}}</th><th scope="col"><span class="visually-hidden">{{#str}}actions{{/str}}</span></th></tr></thead>
+        <tbody>
+        {{#rows}}
+        <tr><td>{{filename}}<br><span class="small text-body-secondary">{{area}} · {{time}}</span></td><td class="text-end">{{before}}</td><td class="text-end">{{after}}</td><td>{{width}}</td><td>{{status}}{{#note}}<br><span class="small text-body-secondary">{{note}}</span>{{/note}}</td>
+            <td class="text-end">{{#canrevert}}{{#canoptimize}}
+                <form method="post" action="{{actionurl}}" class="m-0" data-tturbo-confirm="{{#str}}confirmmediarevert, tool_turbo{{/str}}">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="mediarevert"><input type="hidden" name="id" value="{{id}}"><input type="hidden" name="returnto" value="media">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">{{#str}}restoreoriginal, tool_turbo{{/str}}</button>
+                </form>{{/canoptimize}}{{/canrevert}}</td></tr>
+        {{/rows}}
+        </tbody>
+    </table>
+    </div>
+    {{/hasrows}}
+    {{^hasrows}}<div class="tturbo-empty">{{#str}}media_nothing, tool_turbo{{/str}}</div>{{/hasrows}}
+</div>
