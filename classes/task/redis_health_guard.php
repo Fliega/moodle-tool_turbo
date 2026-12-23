@@ -25,7 +25,6 @@ namespace tool_turbo\task;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class redis_health_guard extends \core\task\scheduled_task {
-
     /**
      * Task name.
      *
@@ -39,8 +38,10 @@ class redis_health_guard extends \core\task\scheduled_task {
      * Runs one guard pass when Redis is in use.
      */
     public function execute() {
-        if (!get_config('tool_turbo', 'enabled') || !get_config('tool_turbo', 'redisguard')
-                || !\tool_turbo\local\profiler\cache_inventory::redis_endpoints()) {
+        if (
+            !get_config('tool_turbo', 'enabled') || !get_config('tool_turbo', 'redisguard')
+                || !\tool_turbo\local\profiler\cache_inventory::redis_endpoints()
+        ) {
             return;
         }
         $result = \tool_turbo\local\engine\redis_guardian::guard();

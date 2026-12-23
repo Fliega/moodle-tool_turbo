@@ -28,7 +28,6 @@ namespace tool_turbo\local\profiler;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class cache_inventory {
-
     /**
      * Store instances grouped by plugin.
      *
@@ -89,17 +88,23 @@ final class cache_inventory {
     /**
      * Redis endpoints in use: MUC stores and the session handler.
      *
-     * @return array[] Each with label, server, password, prefix, source.
+     * @return array[] Each with label, server, password, tls, context (TLS stream options), source.
      */
     public static function redis_endpoints(): array {
         global $CFG;
         $out = [];
         foreach (self::stores() as $name => $store) {
+            $tls = !empty($store['configuration']['encryption']);
+            // Without a CA file core does not verify the certificate either, see cachestore_redis::new_redis().
+            $context = empty($store['configuration']['cafile']) ? ['verify_peer' => false, 'verify_peer_name' => false]
+                : ['cafile' => (string)$store['configuration']['cafile']];
             if ($store['plugin'] === 'redis' && !empty($store['configuration']['server'])) {
                 $out[] = [
                     'label' => $name,
                     'server' => (string)$store['configuration']['server'],
                     'password' => (string)($store['configuration']['password'] ?? ''),
+                    'tls' => $tls,
+                    'context' => $tls ? $context : [],
                     'source' => 'muc',
                 ];
             }
@@ -109,6 +114,8 @@ final class cache_inventory {
                 'label' => 'sessions',
                 'server' => $CFG->session_redis_host . (!empty($CFG->session_redis_port) ? ':' . $CFG->session_redis_port : ''),
                 'password' => (string)($CFG->session_redis_auth ?? ''),
+                'tls' => !empty($CFG->session_redis_encrypt),
+                'context' => is_array($CFG->session_redis_encrypt ?? null) ? $CFG->session_redis_encrypt : [],
                 'source' => 'session',
             ];
         }

@@ -29,33 +29,56 @@ namespace tool_turbo\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class redis_client {
+    /**
+     * Host and port to connect to. Endpoints with encryption always get a tls:// address, so the
+     * password never leaves this server in clear text.
+     *
+     * @param array $endpoint server, tls.
+     * @return array{0: string, 1: int} Port 0 for a UNIX socket.
+     */
+    public static function address(array $endpoint): array {
+        $server = trim((string)$endpoint['server']);
+        if (str_starts_with($server, '/') || str_starts_with($server, 'unix://')) {
+            return [preg_replace('#^unix://#', '', $server), 0];
+        }
+        $host = $server;
+        $port = 6379;
+        if (preg_match('/^(.+):(\d+)$/', $server, $m)) {
+            $host = $m[1];
+            $port = (int)$m[2];
+        }
+        if (empty($endpoint['tls'])) {
+            return [trim($host, '[]'), $port];
+        }
+        return ['tls://' . preg_replace('#^(tls|ssl|tcp)://#i', '', $host), $port];
+    }
 
     /**
      * Connects to an endpoint from cache_inventory::redis_endpoints().
      *
-     * @param array $endpoint server, password.
+     * @param array $endpoint server, password, tls, context.
      * @return \Redis|null Null when the extension is missing or the server is unreachable.
      */
     public static function connect(array $endpoint): ?\Redis {
         if (!class_exists(\Redis::class)) {
             return null;
         }
-        $server = trim((string)$endpoint['server']);
+        [$host, $port] = self::address($endpoint);
         $redis = new \Redis();
         try {
-            if (str_starts_with($server, '/') || str_starts_with($server, 'unix://')) {
-                $ok = $redis->connect(preg_replace('#^unix://#', '', $server), 0, 1.0);
+            if (!empty($endpoint['tls']) && $port !== 0) {
+                // The same stream options as core. The read timeout ends a handshake the server does not answer.
+                $context = !empty($endpoint['context']) ? ['stream' => $endpoint['context']] : [];
+                $ok = $redis->connect($host, $port, 1.0, null, 100, 1.0, $context);
             } else {
-                $host = $server;
-                $port = 6379;
-                if (preg_match('/^(.+):(\d+)$/', $server, $m)) {
-                    $host = $m[1];
-                    $port = (int)$m[2];
-                }
-                $ok = $redis->connect(trim($host, '[]'), $port, 1.0);
+                $ok = $redis->connect($host, $port, 1.0);
             }
             if ($ok && !empty($endpoint['password'])) {
                 $ok = $redis->auth($endpoint['password']);
+            }
+            // A TLS connection is only proven once the server has answered.
+            if ($ok && !empty($endpoint['tls'])) {
+                $ok = (bool)$redis->ping('Ping');
             }
             return $ok ? $redis : null;
         } catch (\Throwable $e) {

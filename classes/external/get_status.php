@@ -33,7 +33,6 @@ use core_external\external_value;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class get_status extends external_api {
-
     /**
      * No parameters.
      *

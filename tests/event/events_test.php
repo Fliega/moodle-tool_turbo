@@ -42,7 +42,6 @@ use tool_turbo\local\remediation\snapshot_manager;
 #[CoversClass(media_restored::class)]
 #[CoversClass(caches_warmed::class)]
 final class events_test extends \advanced_testcase {
-
     /**
      * Valid other data for every event class.
      *
@@ -186,8 +185,14 @@ final class events_test extends \advanced_testcase {
         $image = imagecreatetruecolor(2600, 1300);
         mt_srand(3);
         for ($i = 0; $i < 2000; $i++) {
-            imagefilledellipse($image, mt_rand(0, 2600), mt_rand(0, 1300), 40, 40,
-                imagecolorallocate($image, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
+            imagefilledellipse(
+                $image,
+                mt_rand(0, 2600),
+                mt_rand(0, 1300),
+                40,
+                40,
+                imagecolorallocate($image, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255))
+            );
         }
         ob_start();
         imagejpeg($image, null, 100);

@@ -50,7 +50,7 @@
                 <tr><td><code>{{pagetype}}</code><br><span class="small text-body-secondary">{{component}}</span></td>
                     <td class="text-end">{{samples}}</td><td class="text-end text-nowrap">{{avgms}} ms</td><td class="text-end text-nowrap">{{p95ms}} ms</td>
                     <td class="text-end text-nowrap">{{avgreads}} / {{avgwrites}}</td>
-                    <td class="text-nowrap"><span class="tturbo-mini" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{dbshare}}" aria-label="{{#str}}dbshare, tool_turbo{{/str}}"><span style="width: {{dbshare}}%"></span></span> <span class="small">{{dbshare}} %</span></td>
+                    <td class="text-nowrap"><span class="tturbo-mini" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{dbshare}}" aria-label="{{#str}}dbshare, tool_turbo{{/str}}"><span style="width: {{dbshare}}%"></span></span> <span class="small">{{dbshare}} %</span></td>
                     <td class="text-end text-nowrap">{{avgmem}} MB</td></tr>
                 {{/pages}}
                 </tbody>
@@ -63,7 +63,7 @@
             <ul class="tturbo-bars tturbo-bars--wide list-unstyled mb-0">
                 {{#components}}
                 <li class="tturbo-bar"><span class="tturbo-bar__name"><code>{{component}}</code></span>
-                    <span class="tturbo-bar__track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{share}}" aria-label="{{component}}"><span style="width: {{share}}%"></span></span>
+                    <span class="tturbo-bar__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{share}}" aria-label="{{component}}"><span style="width: {{share}}%"></span></span>
                     <span class="tturbo-bar__value">{{share}} %</span></li>
                 {{/components}}
             </ul>

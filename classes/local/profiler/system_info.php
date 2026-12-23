@@ -30,7 +30,6 @@ namespace tool_turbo\local\profiler;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class system_info {
-
     /**
      * Number of CPU cores visible to this PHP process.
      *
@@ -145,8 +144,10 @@ final class system_info {
      * @return bool
      */
     public static function is_network_fs(?string $type): bool {
-        return $type !== null && (bool)preg_match('/^(nfs|nfs4|cifs|smb|smbfs|glusterfs|fuse\.glusterfs|ceph|fuse\.s3fs|efs|lustre|gpfs|ocfs2|gfs2)/i',
-            $type);
+        return $type !== null && (bool)preg_match(
+            '/^(nfs|nfs4|cifs|smb|smbfs|glusterfs|fuse\.glusterfs|ceph|fuse\.s3fs|efs|lustre|gpfs|ocfs2|gfs2)/i',
+            $type
+        );
     }
 
     /**
@@ -184,8 +185,10 @@ final class system_info {
         return [
             'enabled' => true,
             'hitrate' => round((float)($status['opcache_statistics']['opcache_hit_rate'] ?? 0), 2),
-            'memorymb' => intdiv((int)(($mem['used_memory'] ?? 0) + ($mem['free_memory'] ?? 0) + ($mem['wasted_memory'] ?? 0)),
-                1048576),
+            'memorymb' => intdiv(
+                (int)(($mem['used_memory'] ?? 0) + ($mem['free_memory'] ?? 0) + ($mem['wasted_memory'] ?? 0)),
+                1048576
+            ),
             'freemb' => intdiv((int)($mem['free_memory'] ?? 0), 1048576),
             'files' => (int)($status['opcache_statistics']['num_cached_scripts'] ?? 0),
             'maxfiles' => (int)ini_get('opcache.max_accelerated_files'),

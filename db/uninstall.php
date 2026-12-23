@@ -23,8 +23,6 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Reverts active snapshots (cache mappings, paused tasks, store settings) and restores optimised
  * images from the vault before the tables and files go.

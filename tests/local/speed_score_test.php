@@ -31,7 +31,6 @@ use tool_turbo\local\score\speed_score;
  */
 #[CoversClass(speed_score::class)]
 final class speed_score_test extends \advanced_testcase {
-
     /**
      * Facts of a well-tuned site.
      *

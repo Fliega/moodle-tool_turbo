@@ -31,6 +31,7 @@
     grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) minmax(0, 1.2fr);
     gap: 1rem;
 }
+
 @media (max-width: 1199.98px) {
     .tturbo-top {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -39,6 +40,7 @@
         grid-column: 1 / -1;
     }
 }
+
 @media (max-width: 767.98px) {
     .tturbo-top {
         grid-template-columns: minmax(0, 1fr);
@@ -210,6 +212,7 @@
 .tturbo-split--wide {
     grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
 }
+
 @media (max-width: 991.98px) {
     .tturbo-split--wide {
         grid-template-columns: minmax(0, 1fr);

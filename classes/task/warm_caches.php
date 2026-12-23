@@ -25,7 +25,6 @@ namespace tool_turbo\task;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class warm_caches extends \core\task\adhoc_task {
-
     /**
      * Queues a warm-up, merging with one already waiting.
      *
@@ -52,10 +51,13 @@ class warm_caches extends \core\task\adhoc_task {
     public function execute() {
         $data = $this->get_custom_data();
         $stages = array_values(array_intersect(\tool_turbo\local\engine\cache_warmer::STAGES, (array)($data->stages ?? [])));
-        $result = \tool_turbo\local\engine\cache_warmer::warm($stages ?: \tool_turbo\local\engine\cache_warmer::STAGES, null,
-            static function(string $stage, array $r) {
+        $result = \tool_turbo\local\engine\cache_warmer::warm(
+            $stages ?: \tool_turbo\local\engine\cache_warmer::STAGES,
+            null,
+            static function (string $stage, array $r) {
                 mtrace("tool_turbo: warm {$stage}: " . ($r['ok'] ? 'ok' : 'failed') . ' ' . (string)$r['detail']);
-            });
+            }
+        );
         mtrace('tool_turbo: warm-up finished in ' . $result['seconds'] . ' s.');
     }
 }

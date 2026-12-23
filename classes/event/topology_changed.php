@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class topology_changed extends turbo_event_base {
-
     /**
      * Init.
      */

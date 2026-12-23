@@ -39,10 +39,14 @@ echo $OUTPUT->header();
 if ($view === 'topology') {
     $PAGE->navbar->add(get_string('topologyselector', 'tool_turbo'));
     echo $OUTPUT->heading(get_string('topologyselector', 'tool_turbo'));
-    echo $OUTPUT->render_from_template('tool_turbo/topology_selector',
-        (new \tool_turbo\output\topology_selector())->export_for_template($OUTPUT));
+    echo $OUTPUT->render_from_template(
+        'tool_turbo/topology_selector',
+        (new \tool_turbo\output\topology_selector())->export_for_template($OUTPUT)
+    );
 } else {
-    echo $OUTPUT->render_from_template('tool_turbo/dashboard',
-        (new \tool_turbo\output\dashboard())->export_for_template($OUTPUT));
+    echo $OUTPUT->render_from_template(
+        'tool_turbo/dashboard',
+        (new \tool_turbo\output\dashboard())->export_for_template($OUTPUT)
+    );
 }
 echo $OUTPUT->footer();

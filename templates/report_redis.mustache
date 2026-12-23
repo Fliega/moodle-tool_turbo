@@ -34,7 +34,7 @@
         <section class="tturbo-card">
             <div class="d-flex align-items-center gap-2 mb-2"><span class="tturbo-dot tturbo-dot--{{state}}" aria-hidden="true"></span><h3 class="h6 m-0">{{label}}</h3><span class="badge text-bg-light ms-auto">{{source}}</span></div>
             {{#reachable}}
-            <span class="tturbo-bar__track d-block mb-2" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{usedpercent}}" aria-label="{{#str}}memoryused, tool_turbo{{/str}}"><span style="width: {{usedpercent}}%"></span></span>
+            <span class="tturbo-bar__track d-block mb-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{usedpercent}}" aria-label="{{#str}}memoryused, tool_turbo{{/str}}"><span style="width: {{usedpercent}}%"></span></span>
             <dl class="tturbo-kv small mb-0">
                 <dt>{{#str}}memoryused, tool_turbo{{/str}}</dt><dd>{{usedmb}} / {{maxmemorymb}} MB ({{usedpercent}} %)</dd>
                 <dt>{{#str}}evictedkeys, tool_turbo{{/str}}</dt><dd>{{evicted}}</dd>

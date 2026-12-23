@@ -20,10 +20,10 @@ It is written for administrators of busy sites: universities, schools and compan
 - **Topology detection.** Recognises five deployment profiles (shared hosting, all-in-one server, external database, load-balanced cluster, containers) from evidence on the node, with manual override. Every engine calibrates itself to the profile.
 - **Benchmark.** Disk and dataroot I/O, database and Redis round trips, CPU, OPcache hit rate, sampled server time.
 - **Cache warmer.** Rebuilds theme CSS, JavaScript bundles, language strings and course caches after a purge or deployment, in batches that pause under load. `cli/warm_node.php --readiness` lets a load balancer or Kubernetes probe hold traffic until a node is warm.
-- **Cache store router.** Plans which cache definitions belong in node-local RAM (APCu), shared RAM (Redis) or disk for your topology, using only stores you created, and applies the plan with one click.
+- **Cache store router.** Plans which cache definitions belong in node-local RAM (APCu, only for caches that core allows to differ between nodes), shared RAM (Redis) or disk for your topology, using only stores you created, and applies the plan with one click.
 - **Redis guardian.** Watches memory and evictions, moves large rebuildable caches to disk under pressure so sessions keep their memory, restores them later, and switches stores to igbinary and zstd.
-- **Exam Shield.** Scheduled exam windows with a capacity check (OPcache, Redis, database connections, load), automatic pause of backups, analytics, search indexing and other heavy tasks, and a pre-warm of the exam courses, quiz settings and questions. Everything returns to normal when the window ends.
-- **Media optimiser.** Downsizes oversized course images and removes camera metadata. File names, formats and links stay the same; every original is kept in a vault.
+- **Exam Shield.** Scheduled exam windows with a capacity check (OPcache, Redis, database connections, load), automatic pause of backups, analytics, search indexing and other heavy tasks, and a pre-warm of the exam courses, quiz settings and questions. Everything returns to normal when the window ends, or the last one if windows overlap.
+- **Media optimiser.** Downsizes oversized course images and removes camera metadata. File names, formats and links stay the same; every original is kept in a vault as long as the image exists.
 - **Front-end accelerator.** Lazy loading for images and embeds on course pages, and preconnect hints for the video or H5P hosts you use. Quiz attempts, login and admin pages are never touched.
 - **Database tuner.** Schema check for missing indexes, table sizes, statistics refresh and optional table rebuilds in quiet windows only.
 - **Bottleneck profiler.** Samples a share of page views and ranks the slowest page types and components by p95, database time and memory. Admins can profile their own requests on demand.
@@ -158,7 +158,7 @@ Changes made by an admin carry their user id. Changes Turbo makes on its own, fr
 
 ## Privacy
 
-Turbo stores performance data about the site, not about learners. Page samples contain the page type, timings and memory, never a user id. The admin who applied a change or scheduled an exam window is recorded for the audit trail, and the "profile my requests" preference is stored per admin. Both are covered by the privacy provider: export, and deletion by anonymising the record.
+Turbo stores performance data about the site, not about learners. Page samples contain the page type, timings and memory, never a user id. The admin who applied a change or scheduled an exam window is recorded for the audit trail, and the "profile my requests" preference is stored per admin. Both are covered by the privacy provider: export, and deletion by anonymising the record. The vault keeps the original of an optimised image, including its camera metadata, until the image is deleted.
 
 ## Design notes
 

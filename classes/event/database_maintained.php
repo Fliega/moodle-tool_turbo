@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class database_maintained extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -49,7 +48,8 @@ class database_maintained extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} maintained the database in a quiet window: {$this->other['analysed']} tables analysed, {$this->other['optimised']} rebuilt, {$this->other['skipped']} skipped.";
+        return "{$this->actor_text()} maintained the database in a quiet window: " .
+            "{$this->other['analysed']} tables analysed, {$this->other['optimised']} rebuilt, {$this->other['skipped']} skipped.";
     }
 
     /**

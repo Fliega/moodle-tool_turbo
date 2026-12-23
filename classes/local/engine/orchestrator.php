@@ -29,7 +29,6 @@ namespace tool_turbo\local\engine;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class orchestrator {
-
     /** @var string[] Engines in execution order. */
     public const ENGINES = ['benchmark', 'sessions', 'database', 'bloat', 'redis', 'muc', 'warm', 'media', 'dbmaintain', 'prune'];
 
@@ -44,8 +43,10 @@ final class orchestrator {
     public static function run(array $engines = self::ENGINES, bool $dryrun = false, ?callable $progress = null): array {
         $results = [];
         foreach (array_intersect(self::ENGINES, $engines) as $engine) {
-            if (!$dryrun && in_array($engine, ['muc', 'warm', 'media', 'dbmaintain', 'prune'], true)
-                    && task_governor::should_pause()) {
+            if (
+                !$dryrun && in_array($engine, ['muc', 'warm', 'media', 'dbmaintain', 'prune'], true)
+                    && task_governor::should_pause()
+            ) {
                 $results[$engine] = ['status' => 'paused'];
                 continue;
             }
@@ -61,7 +62,8 @@ final class orchestrator {
                     'warm' => $dryrun ? ['ready' => cache_warmer::is_ready()] : cache_warmer::warm(),
                     'media' => $dryrun || !get_config('tool_turbo', 'media')
                         ? ['pending' => media_optimizer::count_candidates()] : media_optimizer::run(),
-                    'dbmaintain' => $dryrun || !get_config('tool_turbo', 'dbanalyze') ? ['status' => 'skipped'] : db_tuner::maintain(),
+                    'dbmaintain' => $dryrun || !get_config('tool_turbo', 'dbanalyze')
+                        ? ['status' => 'skipped'] : db_tuner::maintain(),
                     'prune' => $dryrun ? ['status' => 'skipped'] : bloat_cleaner::prune(),
                 };
             } catch (\Throwable $e) {

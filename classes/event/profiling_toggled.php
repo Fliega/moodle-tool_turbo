@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class profiling_toggled extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -49,7 +48,8 @@ class profiling_toggled extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} " . ($this->other['enabled'] ? 'started' : 'stopped') . ' profiling of their own page requests.';
+        return "{$this->actor_text()} " . ($this->other['enabled'] ? 'started' : 'stopped') .
+            ' profiling of their own page requests.';
     }
 
     /**

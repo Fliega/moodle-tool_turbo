@@ -36,7 +36,6 @@ namespace tool_turbo\local\engine;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class frontend_accelerator {
-
     /** @var string[] Layouts that get lazy loading. */
     public const LAYOUTS = ['standard', 'course', 'incourse', 'frontpage', 'mydashboard', 'mycourses', 'coursecategory', 'report'];
 
@@ -124,9 +123,10 @@ final class frontend_accelerator {
     /**
      * Output buffer callback: adds lazy loading attributes.
      *
-     * The regular expression only matches opening img and iframe tags and only appends
-     * attributes, so a mismatch can never break the markup. Tags that already define
-     * loading (eager or lazy) are left alone.
+     * Matches opening img and iframe tags including quoted attribute values, and only appends
+     * attributes. Comments and the content of script, style, textarea and template elements are
+     * skipped. Tags that already define loading (eager or lazy) are left alone. When the regular
+     * expression engine gives up, the page is returned unchanged.
      *
      * @param string $html
      * @return string
@@ -134,17 +134,31 @@ final class frontend_accelerator {
     public static function rewrite(string $html): string {
         $setting = get_config('tool_turbo', 'eagerimages');
         $eager = $setting === false ? 2 : max(0, (int)$setting);
-        return (string)preg_replace_callback('/<(img|iframe)\b(?![^>]*\bloading\s*=)([^>]*)>/i',
-            static function(array $m) use ($eager): string {
-                $tag = strtolower($m[1]);
-                if ($tag === 'img' && self::$seen++ < $eager) {
-                    return $m[0];
+        // Possessive quantifiers keep the work linear: a long attribute is read once and never tried again.
+        $pattern = '~<!--(?:[^-]++|-(?!->))*+-->(*SKIP)(*FAIL)'
+            . '|<(script|style|textarea|template)\b[^>]*+>(?:[^<]++|<(?!/\1\b))*+</\1\b(*SKIP)(*FAIL)'
+            . '|<(img|iframe)(?=[\s/>])((?:[^>=]++|=\s*+(?:"[^"]*+"|\'[^\']*+\'|[^\s"\'>][^\s>]*+|(?=>)))*+)>~i';
+        $result = preg_replace_callback(
+            $pattern,
+            static function (array $m) use ($eager): string {
+                [$all, , $name, $attrs] = $m;
+                if (preg_match('/\bloading\s*=/i', $attrs)) {
+                    return $all;
                 }
-                $attrs = $m[2];
-                $selfclosing = str_ends_with(rtrim($attrs), '/');
-                $attrs = rtrim(rtrim($attrs), '/');
-                $extra = ' loading="lazy"' . ($tag === 'img' && !preg_match('/\bdecoding\s*=/i', $attrs) ? ' decoding="async"' : '');
-                return '<' . $m[1] . $attrs . $extra . ($selfclosing ? ' /' : '') . '>';
-            }, $html);
+                $tag = strtolower($name);
+                if ($tag === 'img' && self::$seen++ < $eager) {
+                    return $all;
+                }
+                $attrs = rtrim($attrs);
+                // A slash directly after an unquoted value belongs to that value.
+                $selfclosing = (bool)preg_match('~(?:^|[\s"\'])/$~', $attrs);
+                $attrs = $selfclosing ? rtrim(substr($attrs, 0, -1)) : $attrs;
+                $async = $tag === 'img' && !preg_match('/\bdecoding\s*=/i', $attrs);
+                $extra = ' loading="lazy"' . ($async ? ' decoding="async"' : '');
+                return '<' . $name . $attrs . $extra . ($selfclosing ? ' /' : '') . '>';
+            },
+            $html
+        );
+        return $result ?? $html;
     }
 }

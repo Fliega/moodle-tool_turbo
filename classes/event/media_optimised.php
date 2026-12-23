@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class media_optimised extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -50,7 +49,9 @@ class media_optimised extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} optimised the image with file id '{$this->other['fileid']}' in context '{$this->contextid}', saving {$this->other['bytessaved']} bytes; the original is in the Turbo vault.";
+        return "{$this->actor_text()} optimised the image with file id '{$this->other['fileid']}' " .
+            "in context '{$this->contextid}', " .
+            "saving {$this->other['bytessaved']} bytes; the original is in the Turbo vault.";
     }
 
     /**

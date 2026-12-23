@@ -38,7 +38,6 @@ namespace tool_turbo\local\engine;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class db_tuner {
-
     /** @var string[] Tables that grow fastest on busy sites. */
     public const HOT_TABLES = ['logstore_standard_log', 'course_modules_completion', 'grade_grades', 'grade_grades_history',
         'question_attempts', 'question_attempt_steps', 'question_attempt_step_data', 'files', 'sessions', 'task_log',
@@ -99,11 +98,13 @@ final class db_tuner {
         $out = [];
         try {
             if (self::family() === 'mysql') {
-                $rows = $DB->get_records_sql("SELECT table_name AS tname, table_rows AS trows, data_length AS dlen,
+                $rows = $DB->get_records_sql(
+                    "SELECT table_name AS tname, table_rows AS trows, data_length AS dlen,
                                                      index_length AS ilen, data_free AS dfree
                                                 FROM information_schema.tables
                                                WHERE table_schema = DATABASE() AND table_name LIKE ?",
-                    [$DB->sql_like_escape($prefix) . '%']);
+                    [$DB->sql_like_escape($prefix) . '%']
+                );
                 foreach ($rows as $row) {
                     $out[] = ['table' => substr($row->tname, strlen($prefix)), 'rows' => (int)$row->trows,
                         'datamb' => round($row->dlen / 1048576, 1), 'indexmb' => round($row->ilen / 1048576, 1),

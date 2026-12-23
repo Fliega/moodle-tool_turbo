@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class exam_shield_disarmed extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -50,7 +49,8 @@ class exam_shield_disarmed extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} disarmed Exam Shield window '{$this->objectid}' ({$this->other['reason']}); paused tasks run again.";
+        return "{$this->actor_text()} disarmed Exam Shield window '{$this->objectid}' " .
+            "({$this->other['reason']}); paused tasks run again.";
     }
 
     /**

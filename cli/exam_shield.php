@@ -59,8 +59,15 @@ Example:
 
 if ($options['status']) {
     foreach ($DB->get_records('tool_turbo_exam_windows', null, 'timestart DESC', '*', 0, 20) as $w) {
-        mtrace(sprintf('#%-4d %-10s %s - %s  %s  courses: %s', $w->id, $w->status, userdate($w->timestart, '%Y-%m-%d %H:%M'),
-            userdate($w->timeend, '%H:%M'), $w->name, $w->courseids ?: '-'));
+        mtrace(sprintf(
+            '#%-4d %-10s %s - %s  %s  courses: %s',
+            $w->id,
+            $w->status,
+            userdate($w->timestart, '%Y-%m-%d %H:%M'),
+            userdate($w->timeend, '%H:%M'),
+            $w->name,
+            $w->courseids ?: '-'
+        ));
     }
     exit(0);
 }
@@ -84,8 +91,12 @@ mtrace("Scheduled window #{$id} until " . userdate($end, '%Y-%m-%d %H:%M'));
 if ($start <= time()) {
     $headroom = exam_shield::arm($id);
     foreach ($headroom['checks'] as $check) {
-        mtrace(sprintf('  %-4s %-28s %s', $check['ok'] ? 'ok' : 'WARN', get_string($check['name'], 'tool_turbo'),
-            $check['value']));
+        mtrace(sprintf(
+            '  %-4s %-28s %s',
+            $check['ok'] ? 'ok' : 'WARN',
+            get_string($check['name'], 'tool_turbo'),
+            $check['value']
+        ));
     }
     mtrace($headroom['ok'] ? 'Armed. Capacity looks fine.' : 'Armed, but check the warnings above before the exam starts.');
 }

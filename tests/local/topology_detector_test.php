@@ -31,7 +31,6 @@ use tool_turbo\local\profiler\topology_detector;
  */
 #[CoversClass(topology_detector::class)]
 final class topology_detector_test extends \advanced_testcase {
-
     /**
      * Signals of a typical deployment of each profile.
      *

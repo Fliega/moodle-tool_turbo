@@ -23,25 +23,25 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Runs the upgrade steps between the installed version and this release.
  *
- * Release 1.0.0 is the first version, nothing to migrate. Any future step that changes a
- * column must drop and recreate the indexes covering it (see install.xml) and must be safe
- * to run again after a partial run.
+ * A step that changes a column must drop and recreate the indexes covering it (see install.xml)
+ * and must be safe to run again after a partial run.
  *
  * @param int $oldversion
  * @return bool
  */
 function xmldb_tool_turbo_upgrade(int $oldversion): bool {
-    global $DB;
-
-    $dbman = $DB->get_manager();
-
     // Automatically generated Moodle v5.0.0 release upgrade line.
     // Put any upgrade step following this.
+
+    if ($oldversion < 2026122300) {
+        // Earlier releases recorded the complete configuration of a cache store, including its password.
+        \tool_turbo\local\remediation\snapshot_manager::clean_store_snapshots();
+
+        upgrade_plugin_savepoint(true, 2026122300, 'tool', 'turbo');
+    }
 
     return true;
 }

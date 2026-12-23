@@ -30,7 +30,8 @@ use tool_turbo\local\remediation\snapshot_manager;
  *  3. Queues a pre-warm of the exam courses: course cache, quiz settings and question data.
  *
  * Windows are armed and disarmed on time by the exam_shield_watch task (every minute), so
- * an admin can schedule the shield days ahead. Disarming restores the paused tasks.
+ * an admin can schedule the shield days ahead. Disarming restores the paused tasks, unless
+ * another window is still active: that window then takes over and restores them at its end.
  *
  * @package    tool_turbo
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
@@ -38,7 +39,6 @@ use tool_turbo\local\remediation\snapshot_manager;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class exam_shield {
-
     /** @var string[] Tasks paused by default. Admins can change the list. */
     public const DEFAULT_TASKS = [
         '\core\task\automated_backup_task',
@@ -81,8 +81,10 @@ final class exam_shield {
         if ($timeend <= $timestart) {
             throw new \moodle_exception('errorwindow', 'tool_turbo');
         }
-        $courseids = array_values(array_filter(array_map('intval', $courseids),
-            static fn($id) => $id > 0 && $DB->record_exists('course', ['id' => $id])));
+        $courseids = array_values(array_filter(
+            array_map('intval', $courseids),
+            static fn($id) => $id > 0 && $DB->record_exists('course', ['id' => $id])
+        ));
         $now = time();
         $id = (int)$DB->insert_record('tool_turbo_exam_windows', (object)[
             'name' => clean_param(\core_text::substr($name, 0, 255), PARAM_TEXT),
@@ -164,7 +166,7 @@ final class exam_shield {
     }
 
     /**
-     * Disarms a window and restores the paused tasks.
+     * Disarms a window and restores the paused tasks, or hands them to another active window.
      *
      * @param int $windowid
      * @param bool $cancelled True when stopped early by an admin.
@@ -173,7 +175,26 @@ final class exam_shield {
         global $DB;
         $window = $DB->get_record('tool_turbo_exam_windows', ['id' => $windowid], '*', MUST_EXIST);
         if (!empty($window->batchid)) {
-            snapshot_manager::revert_batch($window->batchid);
+            $others = $DB->get_records_select(
+                'tool_turbo_exam_windows',
+                "status = 'active' AND id <> ?",
+                [$window->id],
+                'timeend DESC, id DESC',
+                'id, batchid',
+                0,
+                1
+            );
+            $other = reset($others);
+            if ($other && !empty($other->batchid)) {
+                $DB->set_field(
+                    'tool_turbo_snapshots',
+                    'batchid',
+                    $other->batchid,
+                    ['batchid' => $window->batchid, 'reverted' => 0]
+                );
+            } else {
+                self::restore_tasks($window->batchid);
+            }
         }
         $DB->update_record('tool_turbo_exam_windows', (object)[
             'id' => $window->id,
@@ -183,6 +204,25 @@ final class exam_shield {
         ]);
         \cache::make('tool_turbo', 'status')->delete('dashboard');
         \tool_turbo\event\exam_shield_disarmed::fire((int)$window->id, ['reason' => $cancelled ? 'cancelled' : 'ended']);
+    }
+
+    /**
+     * Restores the paused tasks of a batch, newest change first.
+     *
+     * One task that cannot be restored, for example because its plugin was removed, must not keep the
+     * others paused. Its change stays in the list of the Command Center.
+     *
+     * @param string $batchid
+     */
+    private static function restore_tasks(string $batchid): void {
+        global $DB;
+        foreach ($DB->get_records('tool_turbo_snapshots', ['batchid' => $batchid, 'reverted' => 0], 'id DESC') as $snapshot) {
+            try {
+                snapshot_manager::revert((int)$snapshot->id);
+            } catch (\Throwable $e) {
+                debugging('tool_turbo: could not restore ' . $snapshot->target . ': ' . $e->getMessage());
+            }
+        }
     }
 
     /**
@@ -196,13 +236,27 @@ final class exam_shield {
         $armed = 0;
         $disarmed = 0;
         foreach ($DB->get_records_select('tool_turbo_exam_windows', "status = 'active' AND timeend <= ?", [$now]) as $w) {
-            self::disarm((int)$w->id);
-            $disarmed++;
+            try {
+                self::disarm((int)$w->id);
+                $disarmed++;
+            } catch (\Throwable $e) {
+                // The other windows still get their turn; this one is tried again in the next minute.
+                debugging('tool_turbo: could not disarm window ' . $w->id . ': ' . $e->getMessage());
+            }
         }
-        foreach ($DB->get_records_select('tool_turbo_exam_windows', "status = 'scheduled' AND timestart <= ? AND timeend > ?",
-                [$now, $now]) as $w) {
-            self::arm((int)$w->id);
-            $armed++;
+        foreach (
+            $DB->get_records_select(
+                'tool_turbo_exam_windows',
+                "status = 'scheduled' AND timestart <= ? AND timeend > ?",
+                [$now, $now]
+            ) as $w
+        ) {
+            try {
+                self::arm((int)$w->id);
+                $armed++;
+            } catch (\Throwable $e) {
+                debugging('tool_turbo: could not arm window ' . $w->id . ': ' . $e->getMessage());
+            }
         }
         // Windows that ended while cron was down never ran: mark them so they do not arm late.
         $DB->set_field_select('tool_turbo_exam_windows', 'status', 'finished', "status = 'scheduled' AND timeend <= ?", [$now]);

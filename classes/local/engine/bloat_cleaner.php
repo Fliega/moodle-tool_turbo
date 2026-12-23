@@ -32,7 +32,6 @@ namespace tool_turbo\local\engine;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class bloat_cleaner {
-
     /** @var int Log rows deleted per statement. */
     private const LOG_BATCH = 5000;
 
@@ -78,8 +77,15 @@ final class bloat_cleaner {
         if ($days > 0 && $corelifetime === 0 && $DB->get_manager()->table_exists('logstore_standard_log')) {
             $cutoff = time() - $days * DAYSECS;
             while (time() < $deadline && !task_governor::should_pause()) {
-                $ids = $DB->get_fieldset_select('logstore_standard_log', 'id', 'timecreated < ?', [$cutoff], 'id ASC', 0,
-                    self::LOG_BATCH);
+                $ids = $DB->get_fieldset_select(
+                    'logstore_standard_log',
+                    'id',
+                    'timecreated < ?',
+                    [$cutoff],
+                    'id ASC',
+                    0,
+                    self::LOG_BATCH
+                );
                 if (!$ids) {
                     break;
                 }
@@ -92,8 +98,10 @@ final class bloat_cleaner {
         $tempdir = $CFG->tempdir ?? ($CFG->dataroot . '/temp');
         $cutoff = time() - 7 * DAYSECS;
         if (is_dir($tempdir)) {
-            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($tempdir,
-                \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(
+                $tempdir,
+                \FilesystemIterator::SKIP_DOTS
+            ), \RecursiveIteratorIterator::CHILD_FIRST);
             foreach ($iterator as $item) {
                 if (time() >= $deadline) {
                     break;

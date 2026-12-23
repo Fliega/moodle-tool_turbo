@@ -21,7 +21,7 @@ namespace tool_turbo\local\remediation;
  *
  * Supported change types:
  *  - muc_mapping   store mapping of one cache definition (empty list = mode default)
- *  - store_config  configuration of one cache store instance
+ *  - store_config  serializer and compressor of one cache store instance
  *  - task_state    disabled flag of one scheduled task
  *  - config        one plugin or core config value
  *
@@ -38,9 +38,11 @@ namespace tool_turbo\local\remediation;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class snapshot_manager {
-
     /** @var string[] Supported action types. */
     public const TYPES = ['muc_mapping', 'store_config', 'task_state', 'config'];
+
+    /** @var string[] Store settings Turbo changes. Nothing else of a store, such as its password, is recorded. */
+    private const STORE_SETTINGS = ['serializer', 'compressor'];
 
     /**
      * New batch id, groups the snapshots of one run so they can be undone together.
@@ -66,6 +68,9 @@ final class snapshot_manager {
         global $DB;
         if (!in_array($type, self::TYPES, true)) {
             throw new \coding_exception('Unknown snapshot type ' . $type);
+        }
+        if ($type === 'store_config') {
+            $newstate = self::store_settings((array)$newstate);
         }
         $previous = self::read_state($type, $target);
         $id = $DB->insert_record('tool_turbo_snapshots', (object)[
@@ -103,8 +108,11 @@ final class snapshot_manager {
         if ($snap->reverted) {
             return;
         }
-        $newer = $DB->record_exists_select('tool_turbo_snapshots',
-            'actiontype = ? AND target = ? AND reverted = 0 AND id > ?', [$snap->actiontype, $snap->target, $snap->id]);
+        $newer = $DB->record_exists_select(
+            'tool_turbo_snapshots',
+            'actiontype = ? AND target = ? AND reverted = 0 AND id > ?',
+            [$snap->actiontype, $snap->target, $snap->id]
+        );
         if ($newer) {
             throw new \moodle_exception('errorrevertorder', 'tool_turbo', '', s($snap->target));
         }
@@ -161,7 +169,11 @@ final class snapshot_manager {
                 return \tool_turbo\local\profiler\cache_inventory::definition_mappings()[$target] ?? [];
             case 'store_config':
                 $stores = \tool_turbo\local\profiler\cache_inventory::stores();
-                return $stores[$target]['configuration'] ?? null;
+                if (!isset($stores[$target])) {
+                    return null;
+                }
+                // Null stands for a setting the store does not have.
+                return self::store_settings($stores[$target]['configuration']) + array_fill_keys(self::STORE_SETTINGS, null);
             case 'task_state':
                 $task = \core\task\manager::get_scheduled_task($target);
                 return $task ? ['disabled' => (bool)$task->get_disabled()] : null;
@@ -198,7 +210,20 @@ final class snapshot_manager {
                 if (!isset($stores[$target])) {
                     throw new \moodle_exception('errorapply', 'tool_turbo', '', $target);
                 }
-                \core_cache\config_writer::instance()->edit_store_instance($target, $stores[$target]['plugin'], $state);
+                // Merged into the current configuration, so an undo keeps a server or password changed in between.
+                $configuration = $stores[$target]['configuration'];
+                foreach (self::store_settings($state) as $name => $value) {
+                    if ($value === null) {
+                        unset($configuration[$name]);
+                    } else {
+                        $configuration[$name] = $value;
+                    }
+                }
+                \core_cache\config_writer::instance()->edit_store_instance(
+                    $target,
+                    $stores[$target]['plugin'],
+                    $configuration
+                );
                 \core_cache\helper::purge_store($target);
                 return;
             case 'task_state':
@@ -215,6 +240,38 @@ final class snapshot_manager {
                 return;
         }
         throw new \coding_exception('Unknown snapshot type ' . $type);
+    }
+
+    /**
+     * The settings of a store that Turbo changes.
+     *
+     * @param array $configuration
+     * @return array
+     */
+    private static function store_settings(array $configuration): array {
+        return array_intersect_key($configuration, array_flip(self::STORE_SETTINGS));
+    }
+
+    /**
+     * Removes everything but the changed settings from store snapshots. Earlier releases recorded the
+     * complete configuration, including the password. Used by the upgrade.
+     *
+     * @return int Number of cleaned snapshots.
+     */
+    public static function clean_store_snapshots(): int {
+        global $DB;
+        $count = 0;
+        foreach ($DB->get_records('tool_turbo_snapshots', ['actiontype' => 'store_config'], 'id ASC') as $snap) {
+            $previous = self::store_settings((array)json_decode($snap->previousstate, true))
+                + array_fill_keys(self::STORE_SETTINGS, null);
+            $DB->update_record('tool_turbo_snapshots', (object)[
+                'id' => $snap->id,
+                'previousstate' => json_encode($previous),
+                'newstate' => json_encode(self::store_settings((array)json_decode($snap->newstate, true))),
+            ]);
+            $count++;
+        }
+        return $count;
     }
 
     /**

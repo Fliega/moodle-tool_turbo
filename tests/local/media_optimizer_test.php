@@ -30,7 +30,6 @@ use tool_turbo\local\engine\media_optimizer;
  */
 #[CoversClass(media_optimizer::class)]
 final class media_optimizer_test extends \advanced_testcase {
-
     /**
      * Builds a noisy JPEG that compresses badly at high quality.
      *
@@ -114,5 +113,39 @@ final class media_optimizer_test extends \advanced_testcase {
         media_optimizer::revert((int)$log->id);
         $this->assertSame(sha1($original), get_file_storage()->get_file_by_id($file->get_id())->get_contenthash());
         $this->assertSame('reverted', $DB->get_field('tool_turbo_media_log', 'status', ['id' => $log->id]));
+    }
+
+    /**
+     * The original leaves the vault after the course was deleted, also when the optimiser is switched off.
+     */
+    public function test_vault_after_course_deletion(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('media', 0, 'tool_turbo');
+        $files = [];
+        $courses = [];
+        foreach (['Grundlagen der Statistik', 'Advanced Networking'] as $name) {
+            $course = $this->getDataGenerator()->create_course(['fullname' => $name]);
+            $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+            $file = get_file_storage()->create_file_from_string(['contextid' => \context_module::instance($page->cmid)->id,
+                'component' => 'mod_page', 'filearea' => 'content', 'itemid' => 0, 'filepath' => '/',
+                'filename' => 'Hoersaal.jpg'], $this->photo(2600, 1300));
+            $this->assertSame('optimised', media_optimizer::optimise_file($file)['status']);
+            $files[] = $file->get_id();
+            $courses[] = $course;
+        }
+        delete_course($courses[0], false);
+
+        $this->expectOutputRegex('/removed 1 records of deleted images/');
+        (new \tool_turbo\task\media_optimization())->execute();
+
+        // Only the image of the remaining course is left.
+        $log = $DB->get_records('tool_turbo_media_log');
+        $this->assertCount(1, $log);
+        $log = reset($log);
+        $this->assertEquals($files[1], $log->fileid);
+        $vault = get_file_storage()->get_area_files(\context_system::instance()->id, 'tool_turbo', 'vault', false, 'id', false);
+        $this->assertCount(1, $vault);
+        $this->assertEquals($log->id, reset($vault)->get_itemid());
     }
 }

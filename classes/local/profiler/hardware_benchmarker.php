@@ -32,7 +32,6 @@ use tool_turbo\local\redis_client;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class hardware_benchmarker {
-
     /** @var int Round trips per latency test. */
     private const SAMPLES = 25;
 

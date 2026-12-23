@@ -29,7 +29,7 @@ namespace tool_turbo\local\engine;
  * downsizes and re-encodes in the same format instead. stored_file::replace_file_with()
  * swaps the content, which keeps the file record, its URL and Moodle's content hash
  * integrity. The original goes to the vault file area of tool_turbo in the system
- * context and can be restored with one click.
+ * context and can be restored with one click. It is deleted once the image itself is gone.
  *
  * JPEG orientation from EXIF is applied before stripping metadata, otherwise portrait
  * photos would turn sideways. When the exif extension is missing, JPEGs that carry EXIF
@@ -43,7 +43,6 @@ namespace tool_turbo\local\engine;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class media_optimizer {
-
     /** @var string Default allow list: component/filearea, one per line. */
     public const DEFAULT_AREAS = "course/summary\ncourse/section\nmod_page/content\nmod_page/intro\nmod_book/chapter\n"
         . "mod_book/intro\nmod_label/intro\nmod_lesson/page_contents\nmod_forum/intro\nmod_glossary/intro\nmod_wiki/intro\n"
@@ -383,6 +382,28 @@ final class media_optimizer {
             }
         }
         return $count;
+    }
+
+    /**
+     * Deletes the vault copy and the log row of images that no longer exist.
+     *
+     * @param int $limit Images handled per run.
+     * @return int Number of deleted log rows.
+     */
+    public static function delete_orphans(int $limit = 1000): int {
+        global $DB;
+        $ids = $DB->get_records_sql("SELECT m.id
+                                        FROM {tool_turbo_media_log} m
+                                   LEFT JOIN {files} f ON f.id = m.fileid
+                                       WHERE f.id IS NULL
+                                    ORDER BY m.id", [], 0, $limit);
+        $fs = get_file_storage();
+        $contextid = \context_system::instance()->id;
+        foreach (array_keys($ids) as $id) {
+            $fs->delete_area_files($contextid, 'tool_turbo', 'vault', (int)$id);
+            $DB->delete_records('tool_turbo_media_log', ['id' => $id]);
+        }
+        return count($ids);
     }
 
     /**

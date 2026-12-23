@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class benchmark_completed extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -50,7 +49,8 @@ class benchmark_completed extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} ran a Turbo benchmark (id '{$this->objectid}'): score {$this->other['score']} for topology '{$this->other['topology']}'.";
+        return "{$this->actor_text()} ran a Turbo benchmark (id '{$this->objectid}'): " .
+            "score {$this->other['score']} for topology '{$this->other['topology']}'.";
     }
 
     /**

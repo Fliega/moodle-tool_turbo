@@ -30,7 +30,6 @@ use core_external\external_api;
  */
 #[CoversClass(get_status::class)]
 final class get_status_test extends \advanced_testcase {
-
     /**
      * The service returns the latest score and queued jobs, through the same path as AJAX.
      */
@@ -41,6 +40,7 @@ final class get_status_test extends \advanced_testcase {
         $DB->insert_record('tool_turbo_benchmarks', (object)['score' => 73, 'topology' => 'standalone_aio',
             'hostname' => 'web01', 'details' => '{}', 'timecreated' => time()]);
         \tool_turbo\task\warm_caches::queue(['strings']);
+        $_POST['sesskey'] = sesskey();
 
         $response = external_api::call_external_function('tool_turbo_get_status', []);
         $this->assertFalse($response['error'], json_encode($response));
@@ -55,6 +55,7 @@ final class get_status_test extends \advanced_testcase {
     public function test_requires_capability(): void {
         $this->resetAfterTest();
         $this->setUser($this->getDataGenerator()->create_user(['firstname' => 'Lena', 'lastname' => 'Müller']));
+        $_POST['sesskey'] = sesskey();
         $response = external_api::call_external_function('tool_turbo_get_status', []);
         $this->assertTrue($response['error']);
         $this->assertSame('nopermissions', $response['exception']->errorcode);

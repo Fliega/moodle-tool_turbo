@@ -30,7 +30,6 @@ use tool_turbo\local\remediation\snapshot_manager;
  */
 #[CoversClass(snapshot_manager::class)]
 final class snapshot_manager_test extends \advanced_testcase {
-
     /**
      * A config change is recorded and undone, including a setting that did not exist before.
      */

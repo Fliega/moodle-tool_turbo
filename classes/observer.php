@@ -25,7 +25,6 @@ namespace tool_turbo;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class observer {
-
     /** @var string[] Settings whose change leaves caches cold. */
     private const WARM_TRIGGERS = ['theme', 'themelist', 'allowcoursethemes', 'allowcategorythemes', 'lang'];
 

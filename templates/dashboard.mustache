@@ -73,7 +73,7 @@
                 {{#categories}}
                 <li class="tturbo-bar{{#low}} tturbo-bar--low{{/low}}">
                     <span class="tturbo-bar__name">{{name}}</span>
-                    <span class="tturbo-bar__track" role="meter" aria-valuemin="0" aria-valuemax="{{max}}" aria-valuenow="{{value}}" aria-label="{{name}}"><span style="width: {{percent}}%"></span></span>
+                    <span class="tturbo-bar__track" role="progressbar" aria-valuemin="0" aria-valuemax="{{max}}" aria-valuenow="{{value}}" aria-label="{{name}}"><span style="width: {{percent}}%"></span></span>
                     <span class="tturbo-bar__value">{{value}}/{{max}}</span>
                 </li>
                 {{/categories}}

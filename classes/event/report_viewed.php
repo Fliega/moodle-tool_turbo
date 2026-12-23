@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class report_viewed extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -58,7 +57,9 @@ class report_viewed extends turbo_event_base {
      * @return \moodle_url
      */
     public function get_url() {
-        return $this->other['tab'] === 'examshield' ? new \moodle_url('/admin/tool/turbo/examshield.php') : new \moodle_url('/admin/tool/turbo/report.php', ['tab' => $this->other['tab']]);
+        return $this->other['tab'] === 'examshield'
+            ? new \moodle_url('/admin/tool/turbo/examshield.php')
+            : new \moodle_url('/admin/tool/turbo/report.php', ['tab' => $this->other['tab']]);
     }
 
     /**
