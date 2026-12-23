@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class change_applied extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -50,7 +49,8 @@ class change_applied extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} applied a Turbo change (snapshot '{$this->objectid}'): {$this->other['actiontype']} of '{$this->other['target']}' by {$this->other['source']}.";
+        return "{$this->actor_text()} applied a Turbo change (snapshot '{$this->objectid}'): " .
+            "{$this->other['actiontype']} of '{$this->other['target']}' by {$this->other['source']}.";
     }
 
     /**

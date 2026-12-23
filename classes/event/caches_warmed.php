@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class caches_warmed extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -49,7 +48,8 @@ class caches_warmed extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} warmed caches ({$this->other['stages']}) in {$this->other['seconds']} s; ready: " . ($this->other['ready'] ? 'yes' : 'no') . '.';
+        return "{$this->actor_text()} warmed caches ({$this->other['stages']}) " .
+            "in {$this->other['seconds']} s; ready: " . ($this->other['ready'] ? 'yes' : 'no') . '.';
     }
 
     /**

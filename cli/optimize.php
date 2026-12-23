@@ -73,7 +73,7 @@ if ($options['apply-muc'] && !$dryrun && in_array('muc', $engines, true)) {
     $results['muc'] = \tool_turbo\local\engine\muc_optimizer::apply();
     $engines = array_diff($engines, ['muc']);
 }
-$results += orchestrator::run($engines, $dryrun, static function(string $engine, $result) use ($options) {
+$results += orchestrator::run($engines, $dryrun, static function (string $engine, $result) use ($options) {
     if (!$options['json']) {
         $status = is_array($result) && isset($result['status']) && is_string($result['status']) ? $result['status'] : 'done';
         mtrace(sprintf('%-11s %s', $engine, $status));

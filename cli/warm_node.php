@@ -82,7 +82,7 @@ if ($baseurl !== '' && !preg_match('#^https?://[a-z0-9.\-\[\]:]+(/.*)?$#i', $bas
     cli_error('Invalid --baseurl');
 }
 $stages = array_filter(array_map('trim', explode(',', (string)$options['stages'])));
-$result = $warmer::warm($stages, $baseurl ?: null, static function(string $stage, array $r) use ($options) {
+$result = $warmer::warm($stages, $baseurl ?: null, static function (string $stage, array $r) use ($options) {
     if (!$options['quiet']) {
         mtrace(sprintf('%-8s %-6s %6.2fs  %s', $stage, $r['ok'] ? 'ok' : 'FAILED', $r['seconds'], (string)$r['detail']));
     }

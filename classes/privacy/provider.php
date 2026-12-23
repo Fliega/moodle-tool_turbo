@@ -44,7 +44,6 @@ class provider implements
     \core_privacy\local\request\core_userlist_provider,
     \core_privacy\local\request\plugin\provider,
     \core_privacy\local\request\user_preference_provider {
-
     /**
      * Describes the stored personal data.
      *
@@ -63,6 +62,7 @@ class provider implements
             'name' => 'privacy:metadata:exam:name',
             'timecreated' => 'privacy:metadata:timecreated',
         ], 'privacy:metadata:exam');
+        $collection->add_subsystem_link('core_files', [], 'privacy:metadata:core_files');
         $collection->add_user_preference('tool_turbo_profileme', 'privacy:metadata:preference:profileme');
         return $collection;
     }
@@ -76,8 +76,10 @@ class provider implements
     public static function get_contexts_for_userid(int $userid): contextlist {
         global $DB;
         $list = new contextlist();
-        if ($DB->record_exists('tool_turbo_snapshots', ['userid' => $userid])
-                || $DB->record_exists('tool_turbo_exam_windows', ['userid' => $userid])) {
+        if (
+            $DB->record_exists('tool_turbo_snapshots', ['userid' => $userid])
+                || $DB->record_exists('tool_turbo_exam_windows', ['userid' => $userid])
+        ) {
             $list->add_system_context();
         }
         return $list;
@@ -134,8 +136,12 @@ class provider implements
     public static function export_user_preferences(int $userid): void {
         $value = get_user_preferences('tool_turbo_profileme', null, $userid);
         if ($value !== null) {
-            writer::export_user_preference('tool_turbo', 'tool_turbo_profileme', transform::yesno($value),
-                get_string('privacy:metadata:preference:profileme', 'tool_turbo'));
+            writer::export_user_preference(
+                'tool_turbo',
+                'tool_turbo_profileme',
+                transform::yesno($value),
+                get_string('privacy:metadata:preference:profileme', 'tool_turbo')
+            );
         }
     }
 

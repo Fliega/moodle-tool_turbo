@@ -48,8 +48,11 @@ $PAGE->requires->js_call_amd('tool_turbo/dashboard', 'init', ['[data-region="ttu
 
 $tabrow = [];
 foreach ($tabs as $name) {
-    $tabrow[] = new tabobject($name, new moodle_url('/admin/tool/turbo/report.php', ['tab' => $name]),
-        get_string('tab_' . $name, 'tool_turbo'));
+    $tabrow[] = new tabobject(
+        $name,
+        new moodle_url('/admin/tool/turbo/report.php', ['tab' => $name]),
+        get_string('tab_' . $name, 'tool_turbo')
+    );
 }
 $fmt = get_string('strftimedatetimeshort', 'core_langconfig');
 $ctx = ['actionurl' => (new moodle_url('/admin/tool/turbo/action.php'))->out(false), 'sesskey' => sesskey(),
@@ -62,8 +65,10 @@ switch ($tab) {
             'pages' => bottleneck_profiler::slow_pages($since),
             'components' => bottleneck_profiler::slow_components($since),
             'periods' => array_map(static fn($d) => ['days' => $d, 'label' => get_string('numdays', '', $d),
-                'selected' => $d === $period, 'url' => (new moodle_url('/admin/tool/turbo/report.php',
-                    ['tab' => 'bottlenecks', 'period' => $d]))->out(false)], [1, 7, 30]),
+                'selected' => $d === $period, 'url' => (new moodle_url(
+                    '/admin/tool/turbo/report.php',
+                    ['tab' => 'bottlenecks', 'period' => $d]
+                ))->out(false)], [1, 7, 30]),
             'profileme' => (bool)get_user_preferences('tool_turbo_profileme', 0),
             'samplerate' => (string)get_config('tool_turbo', 'samplerate'),
         ];
@@ -75,10 +80,14 @@ switch ($tab) {
         $label = static fn(array $stores): string => $stores ? implode(', ', $stores) : get_string('modedefault', 'tool_turbo');
         $ctx += [
             'profile' => get_string('topology_' . $plan['profile'], 'tool_turbo'),
-            'changes' => array_map(static fn($c) => ['definition' => $c['definition'], 'tier' => get_string('tier_' . $c['tier'],
-                'tool_turbo'), 'from' => $label($c['from']), 'to' => $label($c['to'])], $plan['changes']),
-            'unchanged' => array_map(static fn($c) => ['definition' => $c['definition'], 'tier' => get_string('tier_' . $c['tier'],
-                'tool_turbo'), 'store' => $c['store']], $plan['unchanged']),
+            'changes' => array_map(static fn($c) => ['definition' => $c['definition'], 'tier' => get_string(
+                'tier_' . $c['tier'],
+                'tool_turbo'
+            ), 'from' => $label($c['from']), 'to' => $label($c['to'])], $plan['changes']),
+            'unchanged' => array_map(static fn($c) => ['definition' => $c['definition'], 'tier' => get_string(
+                'tier_' . $c['tier'],
+                'tool_turbo'
+            ), 'store' => $c['store']], $plan['unchanged']),
             'skipped' => array_map(static fn($c) => ['definition' => $c['definition'],
                 'reason' => get_string($c['reason'], 'tool_turbo')], $plan['skipped']),
             'apcu' => implode(', ', $plan['stores']['apcu']) ?: '-',
@@ -131,7 +140,7 @@ switch ($tab) {
             'pending' => $totals['pending'],
             'enabled' => (bool)get_config('tool_turbo', 'media'),
             'settingsurl' => (new moodle_url('/admin/settings.php', ['section' => 'tool_turbo_media']))->out(false),
-            'rows' => array_values(array_map(static function($r) use ($fs, $fmt) {
+            'rows' => array_values(array_map(static function ($r) use ($fs, $fmt) {
                 $file = $fs->get_file_by_id((int)$r->fileid);
                 return [
                     'id' => $r->id,
@@ -165,8 +174,10 @@ switch ($tab) {
                 $cells[] = ['hour' => $h, 'value' => $cell['avgrequests'], 'quiet' => $cell['quiet'],
                     'level' => (int)min(5, ceil(5 * $cell['avgrequests'] / $max)), 'load' => $cell['avgload']];
             }
-            $days[] = ['name' => get_string(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][$d],
-                'calendar'), 'cells' => $cells];
+            $days[] = ['name' => get_string(
+                ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][$d],
+                'calendar'
+            ), 'cells' => $cells];
         }
         $ctx += ['days' => $days, 'hours' => array_map(static fn($h) => ['h' => sprintf('%02d', $h)], range(0, 23)),
             'learned' => $DB->record_exists('tool_turbo_traffic_map', []),

@@ -20,6 +20,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use tool_turbo\local\engine\frontend_accelerator;
 use tool_turbo\local\profiler\runtime_advisor;
 
+#[CoversClass(frontend_accelerator::class)]
+#[CoversClass(runtime_advisor::class)]
 /**
  * Tests for the front-end rewrite and the runtime blueprint.
  *
@@ -28,11 +30,10 @@ use tool_turbo\local\profiler\runtime_advisor;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\local\engine\frontend_accelerator
+ * @covers     \tool_turbo\local\profiler\runtime_advisor
  */
-#[CoversClass(frontend_accelerator::class)]
-#[CoversClass(runtime_advisor::class)]
 final class frontend_runtime_test extends \advanced_testcase {
-
     /**
      * The first images stay eager, later ones get lazy loading; existing attributes are respected.
      */
@@ -48,6 +49,45 @@ final class frontend_runtime_test extends \advanced_testcase {
         $this->assertStringContainsString('<img src="b.png" loading="eager">', $out);
         $this->assertStringContainsString('<IMG src="c.png" loading="lazy" decoding="async" />', $out);
         $this->assertStringContainsString('<iframe src="https://player.example.org/1" loading="lazy">', $out);
+    }
+
+    /**
+     * A very long attribute never empties the page.
+     */
+    public function test_rewrite_long_attribute(): void {
+        $this->resetAfterTest();
+        set_config('eagerimages', 0, 'tool_turbo');
+        $alt = str_repeat('a', 1500000);
+        $out = frontend_accelerator::rewrite('<p>Forum</p><img src="x.png" alt="' . $alt . '"><p>Ende</p>');
+        // Compared as booleans, so a failure does not print the whole page.
+        $this->assertTrue(str_starts_with($out, '<p>Forum</p><img src="x.png" alt="' . $alt . '"'));
+        $this->assertTrue(str_ends_with($out, '><p>Ende</p>'));
+    }
+
+    /**
+     * Quoted values may contain any character, and text that only looks like an image stays as it is.
+     */
+    public function test_rewrite_keeps_markup(): void {
+        $this->resetAfterTest();
+        set_config('eagerimages', 0, 'tool_turbo');
+        $this->assertSame(
+            '<img alt="a > b" src="x" loading="lazy" decoding="async">',
+            frontend_accelerator::rewrite('<img alt="a > b" src="x">')
+        );
+        $this->assertSame('<img src=/a/ loading="lazy" decoding="async">', frontend_accelerator::rewrite('<img src=/a/>'));
+        $blocks = [
+            '<script>if (a < b) { c = "<img src=y>"; }</script>',
+            '<style>/* <img src=y> */</style>',
+            '<textarea><img src="y"></textarea>',
+            '<template><iframe src="y"></iframe></template>',
+            '<!-- <img src="y"> -->',
+        ];
+        foreach ($blocks as $block) {
+            $this->assertSame(
+                $block . '<img src="z" loading="lazy" decoding="async">',
+                frontend_accelerator::rewrite($block . '<img src="z">')
+            );
+        }
     }
 
     /**
@@ -69,8 +109,11 @@ final class frontend_runtime_test extends \advanced_testcase {
         $page->set_pagetype('mod-page-view');
         $this->assertFalse(frontend_accelerator::applies_to($page));
 
-        set_config('preconnect', "https://player.vimeo.com/video\nhttp://insecure.example.org\njavascript:alert(1)",
-            'tool_turbo');
+        set_config(
+            'preconnect',
+            "https://player.vimeo.com/video\nhttp://insecure.example.org\njavascript:alert(1)",
+            'tool_turbo'
+        );
         $this->assertSame(['https://player.vimeo.com'], frontend_accelerator::origins());
     }
 

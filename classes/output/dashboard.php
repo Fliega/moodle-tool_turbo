@@ -40,7 +40,6 @@ use tool_turbo\local\score\speed_score;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class dashboard implements \renderable, \templatable {
-
     /**
      * Template data.
      *
@@ -89,8 +88,15 @@ class dashboard implements \renderable, \templatable {
         $redis = findings::latest('redis');
         $db = findings::latest('database');
         $warm = findings::latest('warm');
-        $shield = $DB->get_records_select('tool_turbo_exam_windows', "status IN ('active', 'scheduled')", null,
-            'timestart ASC', '*', 0, 1);
+        $shield = $DB->get_records_select(
+            'tool_turbo_exam_windows',
+            "status IN ('active', 'scheduled')",
+            null,
+            'timestart ASC',
+            '*',
+            0,
+            1
+        );
         $shield = $shield ? reset($shield) : null;
         $ttfb = speed_score::ttfb_average();
 
@@ -127,8 +133,10 @@ class dashboard implements \renderable, \templatable {
                 'key' => 'warm', 'title' => get_string('engine_cache_warmer', 'tool_turbo'),
                 'state' => cache_warmer::is_ready() ? 'good' : 'warn',
                 'statetext' => get_string(cache_warmer::is_ready() ? 'state_warm' : 'state_cold', 'tool_turbo'),
-                'detail' => $warm ? get_string('lastrun', 'tool_turbo', userdate($warm['_time'],
-                    get_string('strftimedatetimeshort', 'core_langconfig'))) : get_string('neverrun', 'tool_turbo'),
+                'detail' => $warm ? get_string('lastrun', 'tool_turbo', userdate(
+                    $warm['_time'],
+                    get_string('strftimedatetimeshort', 'core_langconfig')
+                )) : get_string('neverrun', 'tool_turbo'),
                 'action' => $canoptimize ? 'warm' : '', 'actionlabel' => get_string('warmnow', 'tool_turbo'),
             ],
             [
@@ -173,8 +181,11 @@ class dashboard implements \renderable, \templatable {
                 'key' => 'frontend', 'title' => get_string('engine_frontend_accelerator', 'tool_turbo'),
                 'state' => get_config('tool_turbo', 'lazyload') ? 'good' : 'muted',
                 'statetext' => get_string(get_config('tool_turbo', 'lazyload') ? 'lazy_on' : 'lazy_off', 'tool_turbo'),
-                'detail' => get_string('hints_count', 'tool_turbo',
-                    count(\tool_turbo\local\engine\frontend_accelerator::origins())),
+                'detail' => get_string(
+                    'hints_count',
+                    'tool_turbo',
+                    count(\tool_turbo\local\engine\frontend_accelerator::origins())
+                ),
                 'link' => (new moodle_url('/admin/settings.php', ['section' => 'tool_turbo_frontend']))->out(false),
                 'linklabel' => get_string('settings', 'core'),
             ],
@@ -221,8 +232,10 @@ class dashboard implements \renderable, \templatable {
             'shieldactive' => $shield && $shield->status === 'active',
             'shieldscheduled' => $shield && $shield->status === 'scheduled',
             'shieldname' => $shield ? format_string($shield->name) : '',
-            'shieldtime' => $shield ? userdate($shield->status === 'active' ? $shield->timeend : $shield->timestart,
-                get_string('strftimedatetimeshort', 'core_langconfig')) : '',
+            'shieldtime' => $shield ? userdate(
+                $shield->status === 'active' ? $shield->timeend : $shield->timestart,
+                get_string('strftimedatetimeshort', 'core_langconfig')
+            ) : '',
             'shieldurl' => (new moodle_url('/admin/tool/turbo/examshield.php'))->out(false),
             'engines' => $engines,
             'spark' => $spark,

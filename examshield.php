@@ -39,8 +39,12 @@ if ($action !== '') {
     $id = required_param('id', PARAM_INT);
     if ($action === 'arm') {
         $headroom = exam_shield::arm($id);
-        redirect($url, get_string($headroom['ok'] ? 'shieldarmed' : 'shieldarmedwarn', 'tool_turbo'), null,
-            $headroom['ok'] ? \core\output\notification::NOTIFY_SUCCESS : \core\output\notification::NOTIFY_WARNING);
+        redirect(
+            $url,
+            get_string($headroom['ok'] ? 'shieldarmed' : 'shieldarmedwarn', 'tool_turbo'),
+            null,
+            $headroom['ok'] ? \core\output\notification::NOTIFY_SUCCESS : \core\output\notification::NOTIFY_WARNING
+        );
     } else if ($action === 'disarm') {
         exam_shield::disarm($id, true);
         redirect($url, get_string('shielddisarmed', 'tool_turbo'), null, \core\output\notification::NOTIFY_SUCCESS);
@@ -52,8 +56,12 @@ if ($action !== '') {
 
 $form = new \tool_turbo\form\exam_window($url);
 if ($data = $form->get_data()) {
-    $id = exam_shield::schedule($data->name, (array)$data->courseids, (int)$data->timestart,
-        (int)$data->timestart + (int)$data->duration * MINSECS);
+    $id = exam_shield::schedule(
+        $data->name,
+        (array)$data->courseids,
+        (int)$data->timestart,
+        (int)$data->timestart + (int)$data->duration * MINSECS
+    );
     if ($data->timestart <= time()) {
         exam_shield::arm($id);
     }

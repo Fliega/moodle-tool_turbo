@@ -38,7 +38,6 @@ use tool_turbo\local\profiler\topology_detector;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class speed_score {
-
     /** @var array<string, int> Category weights. */
     public const WEIGHTS = ['caching' => 30, 'runtime' => 20, 'database' => 20, 'frontend' => 15, 'media' => 15];
 
@@ -197,8 +196,10 @@ final class speed_score {
      */
     public static function ttfb_average(): int {
         global $DB;
-        return (int)round((float)$DB->get_field_sql('SELECT AVG(ttfbms) FROM {tool_turbo_telemetry} WHERE timecreated > ?',
-            [time() - DAYSECS]));
+        return (int)round((float)$DB->get_field_sql(
+            'SELECT AVG(ttfbms) FROM {tool_turbo_telemetry} WHERE timecreated > ?',
+            [time() - DAYSECS]
+        ));
     }
 
     /**

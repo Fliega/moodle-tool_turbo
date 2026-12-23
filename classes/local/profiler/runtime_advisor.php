@@ -31,7 +31,6 @@ namespace tool_turbo\local\profiler;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class runtime_advisor {
-
     /**
      * Builds all blueprints.
      *
@@ -109,7 +108,8 @@ final class runtime_advisor {
             . "# maxmemory-policy allkeys-lru\n"
             . "activedefrag yes\n"
             . "tcp-keepalive 60\n"
-            . ($aio ? "# Local Redis: a UNIX socket avoids TCP overhead.\nunixsocket /run/redis/redis.sock\nunixsocketperm 770\n" : '');
+            . ($aio ? "# Local Redis: a UNIX socket avoids TCP overhead.\n"
+                . "unixsocket /run/redis/redis.sock\nunixsocketperm 770\n" : '');
 
         $dbram = $aio ? (int)round($ram * 0.35) : 0;
         if ($f['dbfamily'] === 'postgres') {

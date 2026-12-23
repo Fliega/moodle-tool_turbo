@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class exam_window_scheduled extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -50,7 +49,9 @@ class exam_window_scheduled extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} scheduled the Exam Shield window with id '{$this->objectid}' from " . userdate($this->other['timestart']) . ' to ' . userdate($this->other['timeend']) . " for {$this->other['courses']} courses.";
+        return "{$this->actor_text()} scheduled the Exam Shield window with id '{$this->objectid}' " .
+            "from " . userdate($this->other['timestart']) .
+            ' to ' . userdate($this->other['timeend']) . " for {$this->other['courses']} courses.";
     }
 
     /**

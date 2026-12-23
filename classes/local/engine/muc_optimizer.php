@@ -29,8 +29,10 @@ use tool_turbo\local\remediation\snapshot_manager;
  * with one click.
  *
  * Tier rules per topology:
- *  - Tier 1 APCu: immutable, read-heavy definitions. Safe on clusters because they only
- *    change on upgrades and purges, and every purge clears APCu on each node.
+ *  - Tier 1 APCu: read-heavy definitions that core marks with canuselocalstore. Only their keys
+ *    change with the content, so a copy per node is safe. A purge clears APCu only in the process
+ *    pool that runs it: other nodes, cron and CLI scripts do not notice. All other definitions of
+ *    this tier (settings, capabilities, observers) therefore never go to APCu, not even on a single node.
  *  - Tier 2 Redis: mutable definitions every node must see the same way.
  *  - Tier 3 disk: large, rarely read definitions, so RAM stays for hot data.
  *
@@ -44,10 +46,10 @@ use tool_turbo\local\remediation\snapshot_manager;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class muc_optimizer {
-
-    /** @var string[] Immutable, read-heavy definitions: node-local RAM. */
+    /** @var string[] Read-heavy definitions: node-local RAM where core allows it, see target_store(). */
     public const TIER_LOCAL = ['core/string', 'core/langmenu', 'core/databasemeta', 'core/plugin_manager', 'core/plugin_functions',
-        'core/capabilities', 'core/config', 'core/observers', 'core/hooks', 'core/htmlpurifier_definitions', 'core/externalfunctions',
+        'core/capabilities', 'core/config', 'core/observers', 'core/hooks', 'core/htmlpurifier_definitions',
+        'core/externalfunctions',
         'core/navigation_cache', 'core/presignup', 'core/yuimodules', 'core/fontawesomeiconmapping', 'core/theme_usedincontext'];
 
     /** @var string[] Mutable definitions that must be identical on every node. */
@@ -77,13 +79,22 @@ final class muc_optimizer {
         $targets = [];
         if ($profile !== topology_detector::SHARED_LOW) {
             foreach (self::TIER_LOCAL as $id) {
-                $targets[$id] = ['tier' => 'local', 'store' => $apcu[0] ?? ($profile === topology_detector::CLUSTER_LB
-                    || $profile === topology_detector::CLOUD_AUTOSCALE ? null : ($redis[0] ?? null))];
+                $targets[$id] = ['tier' => 'local', 'store' => self::target_store(
+                    'local',
+                    $definitions[$id] ?? [],
+                    $profile,
+                    $apcu,
+                    $redis
+                )];
             }
             foreach (self::TIER_SHARED as $id) {
-                // On a single node APCu is shared by all PHP workers, so it is a valid home for mutable data too.
-                $single = in_array($profile, [topology_detector::STANDALONE_AIO, topology_detector::STANDALONE_EXTDB], true);
-                $targets[$id] = ['tier' => 'shared', 'store' => $redis[0] ?? ($single ? ($apcu[0] ?? null) : null)];
+                $targets[$id] = ['tier' => 'shared', 'store' => self::target_store(
+                    'shared',
+                    $definitions[$id] ?? [],
+                    $profile,
+                    $apcu,
+                    $redis
+                )];
             }
         }
         foreach (self::TIER_DISK as $id) {
@@ -133,6 +144,27 @@ final class muc_optimizer {
             'skipped' => $skipped,
             'stores' => ['apcu' => $apcu, 'redis' => $redis, 'file' => $files],
         ];
+    }
+
+    /**
+     * Store a definition of the local or shared tier belongs to.
+     *
+     * @param string $tier local or shared.
+     * @param array $definition Definition as in db/caches.php.
+     * @param string $profile Topology profile.
+     * @param string[] $apcu Names of APCu stores.
+     * @param string[] $redis Names of Redis stores.
+     * @return string|null Null to leave the definition where it is.
+     */
+    public static function target_store(string $tier, array $definition, string $profile, array $apcu, array $redis): ?string {
+        if ($tier === 'shared') {
+            return $redis[0] ?? null;
+        }
+        if ($apcu && !empty($definition['canuselocalstore'])) {
+            return $apcu[0];
+        }
+        $cluster = in_array($profile, [topology_detector::CLUSTER_LB, topology_detector::CLOUD_AUTOSCALE], true);
+        return $cluster ? null : ($redis[0] ?? null);
     }
 
     /**

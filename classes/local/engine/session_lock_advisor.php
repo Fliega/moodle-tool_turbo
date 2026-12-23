@@ -34,7 +34,6 @@ use tool_turbo\local\profiler\topology_detector;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class session_lock_advisor {
-
     /**
      * Runs the audit.
      *

@@ -22,15 +22,6 @@ use tool_turbo\local\engine\exam_shield;
 use tool_turbo\local\engine\media_optimizer;
 use tool_turbo\local\remediation\snapshot_manager;
 
-/**
- * Tests for Turbo events: every action is logged, in the right context, with the right actor.
- *
- * @package    tool_turbo
- * @category   test
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
- * @author     Fliega
- * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */
 #[CoversClass(turbo_event_base::class)]
 #[CoversClass(change_applied::class)]
 #[CoversClass(change_reverted::class)]
@@ -41,8 +32,26 @@ use tool_turbo\local\remediation\snapshot_manager;
 #[CoversClass(media_optimised::class)]
 #[CoversClass(media_restored::class)]
 #[CoversClass(caches_warmed::class)]
+/**
+ * Tests for Turbo events: every action is logged, in the right context, with the right actor.
+ *
+ * @package    tool_turbo
+ * @category   test
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\event\turbo_event_base
+ * @covers     \tool_turbo\event\change_applied
+ * @covers     \tool_turbo\event\change_reverted
+ * @covers     \tool_turbo\event\exam_window_scheduled
+ * @covers     \tool_turbo\event\exam_shield_armed
+ * @covers     \tool_turbo\event\exam_shield_disarmed
+ * @covers     \tool_turbo\event\exam_window_deleted
+ * @covers     \tool_turbo\event\media_optimised
+ * @covers     \tool_turbo\event\media_restored
+ * @covers     \tool_turbo\event\caches_warmed
+ */
 final class events_test extends \advanced_testcase {
-
     /**
      * Valid other data for every event class.
      *
@@ -186,8 +195,14 @@ final class events_test extends \advanced_testcase {
         $image = imagecreatetruecolor(2600, 1300);
         mt_srand(3);
         for ($i = 0; $i < 2000; $i++) {
-            imagefilledellipse($image, mt_rand(0, 2600), mt_rand(0, 1300), 40, 40,
-                imagecolorallocate($image, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
+            imagefilledellipse(
+                $image,
+                mt_rand(0, 2600),
+                mt_rand(0, 1300),
+                40,
+                40,
+                imagecolorallocate($image, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255))
+            );
         }
         ob_start();
         imagejpeg($image, null, 100);

@@ -31,7 +31,6 @@ use tool_turbo\local\profiler\bottleneck_profiler;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class hook_callbacks {
-
     /**
      * Adds preconnect and dns-prefetch hints.
      *

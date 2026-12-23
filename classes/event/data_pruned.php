@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class data_pruned extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -49,7 +48,8 @@ class data_pruned extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} pruned {$this->other['logrows']} standard log rows older than the Turbo retention and {$this->other['tempfiles']} temporary files older than 7 days.";
+        return "{$this->actor_text()} pruned {$this->other['logrows']} standard log rows older than the Turbo retention " .
+            "and {$this->other['tempfiles']} temporary files older than 7 days.";
     }
 
     /**

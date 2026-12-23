@@ -34,7 +34,6 @@ namespace tool_turbo\local\profiler;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class bottleneck_profiler {
-
     /**
      * Whether the current request should be sampled.
      *
@@ -83,8 +82,10 @@ final class bottleneck_profiler {
      */
     public static function component_of(string $pagetype): string {
         $parts = explode('-', $pagetype);
-        if (count($parts) >= 2 && in_array($parts[0], ['mod', 'block', 'local', 'report', 'tool', 'theme', 'format', 'admin',
-                'enrol', 'auth', 'qtype', 'gradereport'], true)) {
+        if (
+            count($parts) >= 2 && in_array($parts[0], ['mod', 'block', 'local', 'report', 'tool', 'theme', 'format', 'admin',
+                'enrol', 'auth', 'qtype', 'gradereport'], true)
+        ) {
             if ($parts[0] === 'admin' && ($parts[1] ?? '') === 'tool' && isset($parts[2])) {
                 return 'tool_' . $parts[2];
             }
@@ -114,8 +115,12 @@ final class bottleneck_profiler {
                                     ORDER BY AVG(ttfbms) DESC", [$since], 0, $limit);
         $out = [];
         foreach ($rows as $row) {
-            $times = $DB->get_fieldset_select('tool_turbo_telemetry', 'ttfbms', 'pagetype = ? AND timecreated > ?',
-                [$row->pagetype, $since]);
+            $times = $DB->get_fieldset_select(
+                'tool_turbo_telemetry',
+                'ttfbms',
+                'pagetype = ? AND timecreated > ?',
+                [$row->pagetype, $since]
+            );
             sort($times);
             $p95 = $times ? (int)$times[(int)floor(0.95 * (count($times) - 1))] : 0;
             $avgms = (float)$row->avgms;

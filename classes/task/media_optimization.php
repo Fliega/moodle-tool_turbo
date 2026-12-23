@@ -25,7 +25,6 @@ namespace tool_turbo\task;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class media_optimization extends \core\task\scheduled_task {
-
     /**
      * Task name.
      *
@@ -36,14 +35,21 @@ class media_optimization extends \core\task\scheduled_task {
     }
 
     /**
-     * Processes one batch when enabled and the server is not busy.
+     * Cleans up after deleted images, then processes one batch when enabled and the server is not busy.
      */
     public function execute() {
+        // Also when the optimiser is switched off: originals must not outlive the image.
+        $deleted = \tool_turbo\local\engine\media_optimizer::delete_orphans();
+        if ($deleted) {
+            mtrace("tool_turbo: removed {$deleted} records of deleted images.");
+        }
         if (!get_config('tool_turbo', 'enabled') || !get_config('tool_turbo', 'media')) {
             return;
         }
-        if (get_config('tool_turbo', 'mediaquietonly')
-                && !\tool_turbo\local\engine\task_governor::in_quiet_window()) {
+        if (
+            get_config('tool_turbo', 'mediaquietonly')
+                && !\tool_turbo\local\engine\task_governor::in_quiet_window()
+        ) {
             return;
         }
         $r = \tool_turbo\local\engine\media_optimizer::run();

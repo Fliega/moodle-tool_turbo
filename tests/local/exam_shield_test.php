@@ -19,6 +19,7 @@ namespace tool_turbo\local;
 use PHPUnit\Framework\Attributes\CoversClass;
 use tool_turbo\local\engine\exam_shield;
 
+#[CoversClass(exam_shield::class)]
 /**
  * Tests for Exam Shield.
  *
@@ -27,10 +28,9 @@ use tool_turbo\local\engine\exam_shield;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\local\engine\exam_shield
  */
-#[CoversClass(exam_shield::class)]
 final class exam_shield_test extends \advanced_testcase {
-
     /**
      * A due window arms on tick, pauses heavy tasks, queues the pre-warm, and restores everything at the end.
      */
@@ -57,6 +57,89 @@ final class exam_shield_test extends \advanced_testcase {
         $this->assertSame(['armed' => 0, 'disarmed' => 1], exam_shield::tick());
         $this->assertFalse(exam_shield::is_active());
         $this->assertFalse(\core\task\manager::get_scheduled_task($backup)->get_disabled());
+        $this->assertSame('finished', $DB->get_field('tool_turbo_exam_windows', 'status', ['id' => $id]));
+    }
+
+    /**
+     * Whether the backup task is paused.
+     *
+     * @return bool
+     */
+    private function backup_paused(): bool {
+        return \core\task\manager::get_scheduled_task('\core\task\automated_backup_task')->get_disabled();
+    }
+
+    /**
+     * Lets a window end and runs the clock.
+     *
+     * @param int $id
+     */
+    private function end_window(int $id): void {
+        global $DB;
+        $DB->set_field('tool_turbo_exam_windows', 'timeend', time() - 1, ['id' => $id]);
+        $this->assertSame(['armed' => 0, 'disarmed' => 1], exam_shield::tick());
+    }
+
+    /**
+     * Tasks stay paused until the last of two overlapping windows ends.
+     */
+    public function test_overlapping_windows(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $first = exam_shield::schedule('Klausur A', [], time() - 60, time() + 3600);
+        exam_shield::arm($first);
+        $second = exam_shield::schedule('Klausur B', [], time() - 60, time() + 7200);
+        exam_shield::arm($second);
+
+        $this->end_window($first);
+        $this->assertTrue(exam_shield::is_active());
+        $this->assertTrue($this->backup_paused());
+
+        $this->end_window($second);
+        $this->assertFalse($this->backup_paused());
+    }
+
+    /**
+     * A task that was enabled by hand and paused again by a second window comes back at the end.
+     */
+    public function test_overlapping_windows_with_manual_change(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $first = exam_shield::schedule('Klausur A', [], time() - 60, time() + 3600);
+        exam_shield::arm($first);
+        $task = \core\task\manager::get_scheduled_task('\core\task\automated_backup_task');
+        $task->set_disabled(false);
+        \core\task\manager::configure_scheduled_task($task);
+        $second = exam_shield::schedule('Klausur B', [], time() - 60, time() + 7200);
+        exam_shield::arm($second);
+        $this->assertTrue($this->backup_paused());
+
+        $this->end_window($first);
+        $this->assertTrue($this->backup_paused());
+
+        $this->end_window($second);
+        $this->assertFalse($this->backup_paused());
+        $this->assertSame(0, $DB->count_records('tool_turbo_snapshots', ['reverted' => 0]));
+    }
+
+    /**
+     * A paused task that no longer exists does not keep the others paused.
+     */
+    public function test_missing_task_does_not_block(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $id = exam_shield::schedule('Klausur A', [], time() - 60, time() + 3600);
+        exam_shield::arm($id);
+        $snapshot = $DB->get_record('tool_turbo_snapshots', ['target' => '\core\task\automated_backup_task'], '*', MUST_EXIST);
+        unset($snapshot->id);
+        $snapshot->target = '\tool_turbo\task\does_not_exist';
+        $DB->insert_record('tool_turbo_snapshots', $snapshot);
+
+        $this->end_window($id);
+        $this->assertDebuggingCalled();
+        $this->assertFalse($this->backup_paused());
         $this->assertSame('finished', $DB->get_field('tool_turbo_exam_windows', 'status', ['id' => $id]));
     }
 

@@ -41,7 +41,6 @@ use tool_turbo\local\profiler\system_info;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class cache_warmer {
-
     /** @var string[] All stages in order. */
     public const STAGES = ['theme', 'js', 'strings', 'modinfo'];
 
@@ -95,8 +94,10 @@ final class cache_warmer {
     public static function warm_themes(): string {
         global $CFG;
         require_once($CFG->libdir . '/outputlib.php');
-        $names = array_unique(array_filter(array_merge([\theme_config::DEFAULT_THEME, $CFG->theme ?? ''],
-            self::themes_in_use())));
+        $names = array_unique(array_filter(array_merge(
+            [\theme_config::DEFAULT_THEME, $CFG->theme ?? ''],
+            self::themes_in_use()
+        )));
         $configs = [];
         foreach ($names as $name) {
             if (\core_component::get_component_directory('theme_' . $name)) {
@@ -206,12 +207,14 @@ final class cache_warmer {
         if ($courseids === null) {
             $since = time() - 14 * DAYSECS;
             $soon = time() + 2 * DAYSECS;
-            $courseids = $DB->get_fieldset_sql("SELECT DISTINCT c.id
+            $courseids = $DB->get_fieldset_sql(
+                "SELECT DISTINCT c.id
                                                   FROM {course} c
                                              LEFT JOIN {user_lastaccess} ul ON ul.courseid = c.id AND ul.timeaccess > :since
                                                  WHERE c.id <> :site
                                                    AND (ul.id IS NOT NULL OR (c.startdate > :now AND c.startdate < :soon))",
-                ['since' => $since, 'site' => SITEID, 'now' => time(), 'soon' => $soon]);
+                ['since' => $since, 'site' => SITEID, 'now' => time(), 'soon' => $soon]
+            );
         }
         $done = 0;
         foreach (array_chunk(array_map('intval', $courseids), self::BATCH) as $chunk) {

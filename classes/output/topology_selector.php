@@ -29,7 +29,6 @@ use tool_turbo\local\profiler\topology_detector;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class topology_selector implements \renderable, \templatable {
-
     /**
      * Template data.
      *

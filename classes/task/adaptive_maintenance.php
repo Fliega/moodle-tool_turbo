@@ -25,7 +25,6 @@ namespace tool_turbo\task;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class adaptive_maintenance extends \core\task\scheduled_task {
-
     /**
      * Task name.
      *

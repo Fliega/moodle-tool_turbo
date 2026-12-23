@@ -21,6 +21,7 @@ use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\writer;
 use core_privacy\tests\provider_testcase;
 
+#[CoversClass(provider::class)]
 /**
  * Tests for the privacy provider.
  *
@@ -29,10 +30,9 @@ use core_privacy\tests\provider_testcase;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\privacy\provider
  */
-#[CoversClass(provider::class)]
 final class provider_test extends provider_testcase {
-
     /**
      * Admin records are found, exported and anonymised.
      */
@@ -57,5 +57,15 @@ final class provider_test extends provider_testcase {
         $this->assertSame(0, $DB->count_records('tool_turbo_snapshots', ['userid' => $user->id]));
         $this->assertSame(0, $DB->count_records('tool_turbo_exam_windows', ['userid' => $user->id]));
         $this->assertSame(1, $DB->count_records('tool_turbo_snapshots'));
+    }
+
+    /**
+     * The files in the vault are declared.
+     */
+    public function test_metadata_names_files(): void {
+        $collection = provider::get_metadata(new \core_privacy\local\metadata\collection('tool_turbo'));
+        $names = array_map(static fn($item) => $item->get_name(), $collection->get_collection());
+        $this->assertContains('core_files', $names);
+        $this->assertTrue(get_string_manager()->string_exists('privacy:metadata:core_files', 'tool_turbo'));
     }
 }

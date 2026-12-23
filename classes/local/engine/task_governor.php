@@ -36,7 +36,6 @@ use tool_turbo\local\profiler\system_info;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class task_governor {
-
     /** @var int Days of history used for learning. */
     public const HISTORY_DAYS = 30;
 
@@ -109,8 +108,11 @@ final class task_governor {
             $date->setTimezone($tz);
             $dow = (int)$date->format('w');
             $hour = (int)$date->format('G');
-            $events = $haslog ? $DB->count_records_select('logstore_standard_log', 'timecreated >= ? AND timecreated < ?',
-                [$t, $t + HOURSECS]) : 0;
+            $events = $haslog ? $DB->count_records_select(
+                'logstore_standard_log',
+                'timecreated >= ? AND timecreated < ?',
+                [$t, $t + HOURSECS]
+            ) : 0;
             $sums[$dow][$hour] += $events;
             $counts[$dow][$hour]++;
             if ($progress && $hour === 0) {
@@ -135,8 +137,10 @@ final class task_governor {
             asort($order);
             $quietest = array_slice(array_keys($order), 0, 4, true);
             for ($h = 0; $h < 24; $h++) {
-                $quiet = ($averages[$d][$h] <= $threshold && count(array_filter($averages[$d],
-                    static fn($v) => $v <= $threshold)) <= 6) || in_array($h, $quietest, true);
+                $quiet = ($averages[$d][$h] <= $threshold && count(array_filter(
+                    $averages[$d],
+                    static fn($v) => $v <= $threshold
+                )) <= 6) || in_array($h, $quietest, true);
                 $row = $DB->get_record('tool_turbo_traffic_map', ['dayofweek' => $d, 'hourofday' => $h]);
                 $data = (object)['dayofweek' => $d, 'hourofday' => $h, 'avgrequests' => $averages[$d][$h],
                     'quiet' => $quiet ? 1 : 0, 'timemodified' => $now];
@@ -167,8 +171,12 @@ final class task_governor {
         $row = $DB->get_record('tool_turbo_traffic_map', ['dayofweek' => (int)$date->format('w'),
             'hourofday' => (int)$date->format('G')]);
         if ($row) {
-            $DB->set_field('tool_turbo_traffic_map', 'avgload', round(((float)$row->avgload * 0.8) + ($load * 0.2), 2),
-                ['id' => $row->id]);
+            $DB->set_field(
+                'tool_turbo_traffic_map',
+                'avgload',
+                round(((float)$row->avgload * 0.8) + ($load * 0.2), 2),
+                ['id' => $row->id]
+            );
         }
     }
 

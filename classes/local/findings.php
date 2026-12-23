@@ -29,7 +29,6 @@ namespace tool_turbo\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class findings {
-
     /** @var int Results kept per kind. */
     private const KEEP = 20;
 

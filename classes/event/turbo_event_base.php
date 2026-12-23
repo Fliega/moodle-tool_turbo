@@ -31,7 +31,6 @@ use tool_turbo\local\remediation\snapshot_manager;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class turbo_event_base extends \core\event\base {
-
     /**
      * Creates and triggers the event with Turbo's actor rule.
      *

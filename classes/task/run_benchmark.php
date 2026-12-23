@@ -25,7 +25,6 @@ namespace tool_turbo\task;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class run_benchmark extends \core\task\adhoc_task {
-
     /**
      * Task name.
      *
@@ -41,7 +40,7 @@ class run_benchmark extends \core\task\adhoc_task {
     public function execute() {
         $data = $this->get_custom_data();
         $engines = (array)($data->engines ?? ['benchmark', 'sessions', 'database', 'bloat', 'redis']);
-        \tool_turbo\local\engine\orchestrator::run($engines, true, static function(string $engine, $r) {
+        \tool_turbo\local\engine\orchestrator::run($engines, true, static function (string $engine, $r) {
             mtrace("tool_turbo: {$engine} done.");
         });
     }

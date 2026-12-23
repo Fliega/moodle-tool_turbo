@@ -40,7 +40,6 @@ use tool_turbo\local\remediation\snapshot_manager;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class redis_guardian {
-
     /** @var string[] Default definitions that may leave Redis under pressure. */
     public const DEFAULT_DEMOTABLE = ['core/questiondata', 'core/coursecat', 'core/coursecattree', 'core/htmlpurifier',
         'core/calendar_categories', 'core/user_favorite_course_content_items', 'core/coursecontacts', 'core/courseeditorstate'];
@@ -231,7 +230,7 @@ final class redis_guardian {
         if (($stores[$storename]['plugin'] ?? '') !== 'redis') {
             throw new \moodle_exception('errorapply', 'tool_turbo', '', $storename);
         }
-        $config = $stores[$storename]['configuration'];
+        $config = [];
         if (defined('Redis::SERIALIZER_IGBINARY')) {
             $config['serializer'] = 2;
         }

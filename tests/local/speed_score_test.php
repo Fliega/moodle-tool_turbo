@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use tool_turbo\local\profiler\topology_detector;
 use tool_turbo\local\score\speed_score;
 
+#[CoversClass(speed_score::class)]
 /**
  * Tests for the speed score.
  *
@@ -28,10 +29,9 @@ use tool_turbo\local\score\speed_score;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\local\score\speed_score
  */
-#[CoversClass(speed_score::class)]
 final class speed_score_test extends \advanced_testcase {
-
     /**
      * Facts of a well-tuned site.
      *

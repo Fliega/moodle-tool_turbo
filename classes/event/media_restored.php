@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class media_restored extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -50,7 +49,8 @@ class media_restored extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} restored the original of the image with file id '{$this->other['fileid']}' in context '{$this->contextid}'.";
+        return "{$this->actor_text()} restored the original of the image with file id '{$this->other['fileid']}' " .
+            "in context '{$this->contextid}'.";
     }
 
     /**

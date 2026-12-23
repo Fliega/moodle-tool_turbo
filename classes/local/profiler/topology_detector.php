@@ -39,7 +39,6 @@ namespace tool_turbo\local\profiler;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class topology_detector {
-
     /** @var string Shared or low resource host. */
     public const SHARED_LOW = 'shared_low';
     /** @var string Web, database and cache on one machine. */
@@ -64,8 +63,11 @@ final class topology_detector {
         global $CFG;
         $memory = system_info::memory_mb();
         $redis = cache_inventory::redis_endpoints();
-        $redislocal = $redis && array_reduce($redis, static fn($carry, $r) => $carry && system_info::is_local_host($r['server']),
-            true);
+        $redislocal = $redis && array_reduce(
+            $redis,
+            static fn($carry, $r) => $carry && system_info::is_local_host($r['server']),
+            true
+        );
         $datarootfs = system_info::filesystem_type($CFG->dataroot);
         $localcache = $CFG->localcachedir ?? ($CFG->dataroot . '/localcache');
         return [

@@ -25,7 +25,6 @@ namespace tool_turbo\event;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class change_reverted extends turbo_event_base {
-
     /**
      * Init.
      */
@@ -50,7 +49,8 @@ class change_reverted extends turbo_event_base {
      * @return string
      */
     public function get_description() {
-        return "{$this->actor_text()} undid the Turbo change with snapshot id '{$this->objectid}': {$this->other['actiontype']} of '{$this->other['target']}'.";
+        return "{$this->actor_text()} undid the Turbo change with snapshot id '{$this->objectid}': " .
+            "{$this->other['actiontype']} of '{$this->other['target']}'.";
     }
 
     /**
