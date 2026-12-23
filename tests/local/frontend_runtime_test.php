@@ -20,6 +20,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use tool_turbo\local\engine\frontend_accelerator;
 use tool_turbo\local\profiler\runtime_advisor;
 
+#[CoversClass(frontend_accelerator::class)]
+#[CoversClass(runtime_advisor::class)]
 /**
  * Tests for the front-end rewrite and the runtime blueprint.
  *
@@ -28,9 +30,9 @@ use tool_turbo\local\profiler\runtime_advisor;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\local\engine\frontend_accelerator
+ * @covers     \tool_turbo\local\profiler\runtime_advisor
  */
-#[CoversClass(frontend_accelerator::class)]
-#[CoversClass(runtime_advisor::class)]
 final class frontend_runtime_test extends \advanced_testcase {
     /**
      * The first images stay eager, later ones get lazy loading; existing attributes are respected.

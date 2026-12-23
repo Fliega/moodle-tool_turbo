@@ -21,6 +21,7 @@ use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\writer;
 use core_privacy\tests\provider_testcase;
 
+#[CoversClass(provider::class)]
 /**
  * Tests for the privacy provider.
  *
@@ -29,8 +30,8 @@ use core_privacy\tests\provider_testcase;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\privacy\provider
  */
-#[CoversClass(provider::class)]
 final class provider_test extends provider_testcase {
     /**
      * Admin records are found, exported and anonymised.

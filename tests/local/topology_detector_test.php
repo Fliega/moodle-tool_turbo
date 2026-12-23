@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use tool_turbo\local\profiler\topology_detector;
 
+#[CoversClass(topology_detector::class)]
 /**
  * Tests for the topology classification.
  *
@@ -28,8 +29,8 @@ use tool_turbo\local\profiler\topology_detector;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\local\profiler\topology_detector
  */
-#[CoversClass(topology_detector::class)]
 final class topology_detector_test extends \advanced_testcase {
     /**
      * Signals of a typical deployment of each profile.

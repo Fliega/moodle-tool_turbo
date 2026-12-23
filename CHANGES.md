@@ -11,6 +11,7 @@ Security and privacy release.
 - Undo records of cache stores contain only the serializer and compressor, no longer the password. The upgrade cleans existing records. Undoing keeps connection settings that were changed in the meantime. If your Redis store has a password and you used the serializer fix, consider changing the password, because old database backups can still contain it.
 - Exam Shield: when windows overlap, paused tasks stay paused until the last window ends. One window or task with a problem no longer blocks the others.
 - Originals of optimised images are deleted from the vault after the image or its course was deleted.
+- Accessibility: the match bars of the topology page tell screen readers their value.
 
 ## 1.0.1 (2026-12-11)
 

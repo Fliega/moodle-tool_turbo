@@ -19,6 +19,7 @@ namespace tool_turbo\external;
 use PHPUnit\Framework\Attributes\CoversClass;
 use core_external\external_api;
 
+#[CoversClass(get_status::class)]
 /**
  * Tests for the status web service.
  *
@@ -27,8 +28,8 @@ use core_external\external_api;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\external\get_status
  */
-#[CoversClass(get_status::class)]
 final class get_status_test extends \advanced_testcase {
     /**
      * The service returns the latest score and queued jobs, through the same path as AJAX.

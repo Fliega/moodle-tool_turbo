@@ -48,10 +48,23 @@ Feature: Turbo Command Center
     And I should see "Klausur Statistik"
     And I should see "Scheduled"
 
-  Scenario: Managers without site configuration rights cannot open the Command Center
+  Scenario: The Command Center needs its own capability
     Given the following "users" exist:
       | username | firstname | lastname |
       | lena     | Lena      | Müller   |
-    When I log in as "lena"
-    And I visit "/admin/tool/turbo/index.php"
-    Then I should not see "Command Center"
+    And the following "roles" exist:
+      | shortname | name            |
+      | viewer    | Settings viewer |
+    And the following "role capabilities" exist:
+      | role   | moodle/site:configview |
+      | viewer | allow                  |
+    And the following "system role assigns" exist:
+      | user | role   |
+      | lena | viewer |
+    When I log in as "admin"
+    And I visit "/admin/search.php"
+    Then I should see "Command Center"
+    And I log out
+    And I log in as "lena"
+    And I visit "/admin/search.php"
+    And I should not see "Command Center"

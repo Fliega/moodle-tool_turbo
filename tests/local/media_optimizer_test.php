@@ -19,6 +19,7 @@ namespace tool_turbo\local;
 use PHPUnit\Framework\Attributes\CoversClass;
 use tool_turbo\local\engine\media_optimizer;
 
+#[CoversClass(media_optimizer::class)]
 /**
  * Tests for image optimisation.
  *
@@ -27,8 +28,8 @@ use tool_turbo\local\engine\media_optimizer;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\local\engine\media_optimizer
  */
-#[CoversClass(media_optimizer::class)]
 final class media_optimizer_test extends \advanced_testcase {
     /**
      * Builds a noisy JPEG that compresses badly at high quality.

@@ -19,6 +19,7 @@ namespace tool_turbo\local;
 use PHPUnit\Framework\Attributes\CoversClass;
 use tool_turbo\local\remediation\snapshot_manager;
 
+#[CoversClass(snapshot_manager::class)]
 /**
  * Tests for recorded, reversible changes.
  *
@@ -27,8 +28,8 @@ use tool_turbo\local\remediation\snapshot_manager;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\local\remediation\snapshot_manager
  */
-#[CoversClass(snapshot_manager::class)]
 final class snapshot_manager_test extends \advanced_testcase {
     /**
      * A config change is recorded and undone, including a setting that did not exist before.

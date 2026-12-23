@@ -19,6 +19,7 @@ namespace tool_turbo\local;
 use PHPUnit\Framework\Attributes\CoversClass;
 use tool_turbo\local\engine\exam_shield;
 
+#[CoversClass(exam_shield::class)]
 /**
  * Tests for Exam Shield.
  *
@@ -27,8 +28,8 @@ use tool_turbo\local\engine\exam_shield;
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \tool_turbo\local\engine\exam_shield
  */
-#[CoversClass(exam_shield::class)]
 final class exam_shield_test extends \advanced_testcase {
     /**
      * A due window arms on tick, pauses heavy tasks, queues the pre-warm, and restores everything at the end.

@@ -24,6 +24,11 @@ use tool_turbo\local\profiler\cache_inventory;
 use tool_turbo\local\profiler\topology_detector;
 use tool_turbo\local\remediation\snapshot_manager;
 
+#[CoversClass(redis_client::class)]
+#[CoversClass(muc_optimizer::class)]
+#[CoversClass(redis_guardian::class)]
+#[CoversClass(cache_inventory::class)]
+#[CoversClass(snapshot_manager::class)]
 /**
  * Tests for everything that reads or changes the configured cache stores.
  *
@@ -38,11 +43,6 @@ use tool_turbo\local\remediation\snapshot_manager;
  * @covers     \tool_turbo\local\profiler\cache_inventory
  * @covers     \tool_turbo\local\remediation\snapshot_manager
  */
-#[CoversClass(redis_client::class)]
-#[CoversClass(muc_optimizer::class)]
-#[CoversClass(redis_guardian::class)]
-#[CoversClass(cache_inventory::class)]
-#[CoversClass(snapshot_manager::class)]
 final class cache_stores_test extends \advanced_testcase {
     /**
      * Starts with the default cache configuration. The reset after each test removes the stores again.
