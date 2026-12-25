@@ -46,11 +46,11 @@ final class bloat_cleaner {
         $haslog = $DB->get_manager()->table_exists('logstore_standard_log');
         $oldest = $haslog ? (int)$DB->get_field_sql('SELECT MIN(timecreated) FROM {logstore_standard_log}') : 0;
         $result = [
-            'logrows' => $haslog ? $DB->count_records('logstore_standard_log') : 0,
+            'logrows' => $haslog ? db_tuner::approximate_rows('logstore_standard_log') : 0,
             'logoldestdays' => $oldest ? (int)floor((time() - $oldest) / DAYSECS) : 0,
             'loglifetime' => $loglifetime,
             'tasklogretention' => (int)($CFG->task_logretention ?? 0),
-            'tasklogrows' => $DB->count_records('task_log'),
+            'tasklogrows' => db_tuner::approximate_rows('task_log'),
             'drafts' => $DB->count_records_select('files', "component = 'user' AND filearea = 'draft' AND filename <> '.'"),
             'sessions' => $DB->count_records('sessions'),
             'tempmb' => self::dir_size_mb($CFG->tempdir ?? ($CFG->dataroot . '/temp'), 20000),
