@@ -160,4 +160,40 @@ final class exam_shield_test extends \advanced_testcase {
         $this->assertSame('finished', $DB->get_field('tool_turbo_exam_windows', 'status', ['id' => $id]));
         $this->assertFalse(exam_shield::is_active());
     }
+
+    /**
+     * The overview starts with the active window, even with a whole exam session scheduled after it.
+     */
+    public function test_listing(): void {
+        $this->resetAfterTest();
+        $active = exam_shield::schedule('Klausur 0', [], time() - 60, time() + 3600);
+        exam_shield::arm($active);
+        for ($i = 1; $i <= 40; $i++) {
+            exam_shield::schedule('Klausur ' . $i, [], time() + $i * DAYSECS, time() + $i * DAYSECS + HOURSECS);
+            exam_shield::schedule('Vorbei ' . $i, [], time() - $i * DAYSECS, time() - $i * DAYSECS + HOURSECS);
+        }
+        exam_shield::tick();
+
+        $names = array_column(exam_shield::listing(5), 'name');
+        $this->assertCount(46, $names);
+        $this->assertSame(['Klausur 0', 'Klausur 1', 'Klausur 2'], array_slice($names, 0, 3));
+        $this->assertSame(['Vorbei 1', 'Vorbei 2'], array_slice($names, 41, 2));
+    }
+
+    /**
+     * A selection of courses that does not fit into the record is refused with a clear message.
+     */
+    public function test_too_many_courses(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $template = $DB->get_record('course', ['id' => SITEID], 'fullname, summary', MUST_EXIST);
+        $DB->insert_records('course', array_map(static fn($i) => (object)((array)$template
+            + ['category' => 1, 'shortname' => 'NET' . $i]), range(1, 700)));
+        $ids = array_keys($DB->get_records_select('course', 'id <> ?', [SITEID], '', 'id'));
+
+        $id = exam_shield::schedule('Klausur', array_slice($ids, 0, 50), time() + 60, time() + 3600);
+        $this->assertCount(50, explode(',', $DB->get_field('tool_turbo_exam_windows', 'courseids', ['id' => $id])));
+        $this->expectExceptionMessage(get_string('errorwindowcourses', 'tool_turbo'));
+        exam_shield::schedule('Klausur', $ids, time() + 60, time() + 3600);
+    }
 }

@@ -146,7 +146,12 @@ final class cache_warmer {
             $base . '/lib/requirejs.php/' . $rev . '/core/first.js?rtl',
             $base . '/lib/javascript.php/' . $rev . '/lib/polyfills/polyfill.js',
         ];
-        $client = new \core\http_client(['timeout' => 30, 'verify' => empty($CFG->tool_turbo_insecurewarm)]);
+        // Moodle blocks requests to private addresses and unusual ports by default, but a node usually reaches itself there.
+        $client = new \core\http_client([
+            'timeout' => 30,
+            'verify' => empty($CFG->tool_turbo_insecurewarm),
+            'ignoresecurity' => true,
+        ]);
         $done = 0;
         foreach ($urls as $url) {
             try {

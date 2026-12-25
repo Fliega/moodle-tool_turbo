@@ -215,6 +215,8 @@ final class media_optimizer {
             $temp = $fs->create_file_from_string([
                 'contextid' => $syscontext->id, 'component' => 'tool_turbo', 'filearea' => 'temp',
                 'itemid' => $log->id, 'filepath' => '/', 'filename' => $file->get_filename(),
+                // The image takes over the owner of the file that replaces it.
+                'userid' => $file->get_userid(),
             ], $encoded['data']);
             $file->replace_file_with($temp);
             $temp->delete();
@@ -336,6 +338,10 @@ final class media_optimizer {
         $vault = $fs->get_file_by_id((int)$log->vaultfileid);
         if (!$file || !$vault) {
             throw new \moodle_exception('errormediarevert', 'tool_turbo');
+        }
+        if ($file->get_contenthash() !== $log->contenthashnew) {
+            // Somebody uploaded a new image in its place; Moodle keeps the file id in this case.
+            throw new \moodle_exception('errormediachanged', 'tool_turbo');
         }
         $file->replace_file_with($vault);
         $vault->delete();

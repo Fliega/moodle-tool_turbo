@@ -58,7 +58,7 @@ Example:
 }
 
 if ($options['status']) {
-    foreach ($DB->get_records('tool_turbo_exam_windows', null, 'timestart DESC', '*', 0, 20) as $w) {
+    foreach (exam_shield::listing(20) as $w) {
         mtrace(sprintf(
             '#%-4d %-10s %s - %s  %s  courses: %s',
             $w->id,

@@ -1,6 +1,16 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.3 (2026-12-25)
+
+- The page profiler stores the duration of a request. Earlier releases stored the current time instead, so averages, the 95th percentile, the slowest pages and the database share were wrong. The upgrade deletes these samples.
+- The JavaScript warm-up also reaches nodes with a private address or an unusual port, for example with `--baseurl=http://127.0.0.1`. Moodle blocks such addresses by default, so these nodes were never reported as ready.
+- Exam Shield: the page and `--status` list active windows first, then the scheduled ones by start time. With more than 30 scheduled windows, the active window was missing and could not be stopped on the page.
+- Exam Shield: a window with too many courses is refused with a clear message instead of a database error.
+- Undoing an image optimisation, also during uninstallation, no longer overwrites an image that was replaced by a new one in the meantime.
+- Optimised images keep the user who uploaded them.
+- On small screens, the traffic report no longer widens the whole page, and the server blueprint and image tables keep readable columns. The warning about unlimited logs in the database report has enough contrast.
+
 ## 1.0.2 (2026-12-23)
 
 Security and privacy release.

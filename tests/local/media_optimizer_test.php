@@ -99,7 +99,8 @@ final class media_optimizer_test extends \advanced_testcase {
         $context = \context_module::instance($page->cmid);
         $original = $this->photo(2600, 1300);
         $file = get_file_storage()->create_file_from_string(['contextid' => $context->id, 'component' => 'mod_page',
-            'filearea' => 'content', 'itemid' => 0, 'filepath' => '/', 'filename' => 'Hoersaal.jpg'], $original);
+            'filearea' => 'content', 'itemid' => 0, 'filepath' => '/', 'filename' => 'Hoersaal.jpg',
+            'userid' => get_admin()->id], $original);
 
         $result = media_optimizer::optimise_file($file);
         $this->assertSame('optimised', $result['status']);
@@ -108,12 +109,32 @@ final class media_optimizer_test extends \advanced_testcase {
         $same = get_file_storage()->get_file_by_id($file->get_id());
         $this->assertSame('Hoersaal.jpg', $same->get_filename());
         $this->assertSame('image/jpeg', $same->get_mimetype());
+        $this->assertEquals(get_admin()->id, $same->get_userid());
         $this->assertLessThan(strlen($original), $same->get_filesize());
 
         $log = $DB->get_record('tool_turbo_media_log', ['fileid' => $file->get_id()], '*', MUST_EXIST);
         media_optimizer::revert((int)$log->id);
         $this->assertSame(sha1($original), get_file_storage()->get_file_by_id($file->get_id())->get_contenthash());
         $this->assertSame('reverted', $DB->get_field('tool_turbo_media_log', 'status', ['id' => $log->id]));
+    }
+
+    /**
+     * An image that was replaced by a new one after the optimisation is not overwritten with the old original.
+     */
+    public function test_revert_keeps_newer_image(): void {
+        $this->resetAfterTest();
+        $fs = get_file_storage();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->getDataGenerator()->create_course()->id]);
+        $record = ['contextid' => \context_module::instance($page->cmid)->id, 'component' => 'mod_page',
+            'filearea' => 'content', 'itemid' => 0, 'filepath' => '/', 'filename' => 'Hoersaal.jpg'];
+        $file = $fs->create_file_from_string($record, $this->photo(2600, 1300));
+        $this->assertSame('optimised', media_optimizer::optimise_file($file)['status']);
+
+        $new = $this->photo(800, 400);
+        $file->replace_file_with($fs->create_file_from_string(['filename' => 'Neu.jpg'] + $record, $new));
+        $this->assertSame(0, media_optimizer::revert_all());
+        $this->assertDebuggingCalled();
+        $this->assertSame(sha1($new), $fs->get_file_by_id($file->get_id())->get_contenthash());
     }
 
     /**

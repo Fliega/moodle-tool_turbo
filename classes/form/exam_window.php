@@ -67,6 +67,9 @@ class exam_window extends \moodleform {
         if ((int)$data['timestart'] + (int)$data['duration'] * MINSECS <= time()) {
             $errors['timestart'] = get_string('errorwindowpast', 'tool_turbo');
         }
+        if (strlen(implode(',', (array)($data['courseids'] ?? []))) > \tool_turbo\local\engine\exam_shield::COURSEIDS_LENGTH) {
+            $errors['courseids'] = get_string('errorwindowcourses', 'tool_turbo');
+        }
         return $errors;
     }
 }

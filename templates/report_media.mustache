@@ -39,7 +39,7 @@
         <thead><tr><th scope="col">{{#str}}file, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}before, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}after, tool_turbo{{/str}}</th><th scope="col">{{#str}}width, tool_turbo{{/str}}</th><th scope="col">{{#str}}status{{/str}}</th><th scope="col"><span class="visually-hidden">{{#str}}actions{{/str}}</span></th></tr></thead>
         <tbody>
         {{#rows}}
-        <tr><td>{{filename}}<br><span class="small text-body-secondary">{{area}} · {{time}}</span></td><td class="text-end">{{before}}</td><td class="text-end">{{after}}</td><td>{{width}}</td><td>{{status}}{{#note}}<br><span class="small text-body-secondary">{{note}}</span>{{/note}}</td>
+        <tr><td>{{filename}}<br><span class="small text-body-secondary">{{area}} · {{time}}</span></td><td class="text-end">{{before}}</td><td class="text-end">{{after}}</td><td class="text-nowrap">{{width}}</td><td>{{status}}{{#note}}<br><span class="small text-body-secondary">{{note}}</span>{{/note}}</td>
             <td class="text-end">{{#canrevert}}{{#canoptimize}}
                 <form method="post" action="{{actionurl}}" class="m-0" data-tturbo-confirm="{{#str}}confirmmediarevert, tool_turbo{{/str}}">
                     <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="mediarevert"><input type="hidden" name="id" value="{{id}}"><input type="hidden" name="returnto" value="media">
