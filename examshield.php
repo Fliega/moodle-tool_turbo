@@ -69,13 +69,18 @@ if ($data = $form->get_data()) {
 }
 
 $fmt = get_string('strftimedatetimeshort', 'core_langconfig');
+$rows = exam_shield::listing();
+$courseids = array_merge(...array_map(static fn($w) => explode(',', (string)$w->courseids), $rows));
+$shortnames = [];
+foreach (array_chunk(array_unique(array_filter($courseids)), 1000) as $chunk) {
+    $shortnames += $DB->get_records_list('course', 'id', $chunk, '', 'id, shortname');
+}
 $windows = [];
-foreach ($DB->get_records('tool_turbo_exam_windows', null, 'timestart DESC', '*', 0, 30) as $w) {
+foreach ($rows as $w) {
     $courses = [];
     foreach (array_filter(explode(',', (string)$w->courseids)) as $cid) {
-        $name = $DB->get_field('course', 'shortname', ['id' => (int)$cid]);
-        if ($name !== false) {
-            $courses[] = format_string($name);
+        if (isset($shortnames[$cid])) {
+            $courses[] = format_string($shortnames[$cid]->shortname);
         }
     }
     $headroom = json_decode((string)$w->headroom, true) ?: [];

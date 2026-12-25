@@ -56,6 +56,9 @@ final class exam_shield {
         '\tool_turbo\task\adaptive_maintenance',
     ];
 
+    /** @var int Space for the comma separated course ids of a window. */
+    public const COURSEIDS_LENGTH = 1333;
+
     /**
      * Whether a window is active right now.
      *
@@ -85,6 +88,9 @@ final class exam_shield {
             array_map('intval', $courseids),
             static fn($id) => $id > 0 && $DB->record_exists('course', ['id' => $id])
         ));
+        if (strlen(implode(',', $courseids)) > self::COURSEIDS_LENGTH) {
+            throw new \moodle_exception('errorwindowcourses', 'tool_turbo');
+        }
         $now = time();
         $id = (int)$DB->insert_record('tool_turbo_exam_windows', (object)[
             'name' => clean_param(\core_text::substr($name, 0, 255), PARAM_TEXT),
@@ -99,6 +105,22 @@ final class exam_shield {
         \tool_turbo\event\exam_window_scheduled::fire($id, ['timestart' => $timestart, 'timeend' => $timeend,
             'courses' => count($courseids)]);
         return $id;
+    }
+
+    /**
+     * Windows for the overview: active ones, then all scheduled ones by start time, then the latest past ones.
+     *
+     * @param int $past Number of past windows.
+     * @return \stdClass[]
+     */
+    public static function listing(int $past = 30): array {
+        global $DB;
+        $table = 'tool_turbo_exam_windows';
+        $open = "status IN ('active', 'scheduled')";
+        return array_merge(
+            array_values($DB->get_records_select($table, $open, null, 'status ASC, timestart ASC, id ASC')),
+            array_values($DB->get_records_select($table, "NOT ($open)", null, 'timestart DESC, id DESC', '*', 0, $past))
+        );
     }
 
     /**

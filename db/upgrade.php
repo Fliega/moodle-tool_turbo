@@ -33,6 +33,8 @@
  * @return bool
  */
 function xmldb_tool_turbo_upgrade(int $oldversion): bool {
+    global $DB;
+
     // Automatically generated Moodle v5.0.0 release upgrade line.
     // Put any upgrade step following this.
 
@@ -41,6 +43,13 @@ function xmldb_tool_turbo_upgrade(int $oldversion): bool {
         \tool_turbo\local\remediation\snapshot_manager::clean_store_snapshots();
 
         upgrade_plugin_savepoint(true, 2026122300, 'tool', 'turbo');
+    }
+
+    if ($oldversion < 2026122500) {
+        // Earlier releases stored the current time instead of the duration of the request.
+        $DB->delete_records_select('tool_turbo_telemetry', 'ttfbms > ?', [DAYSECS * 1000]);
+
+        upgrade_plugin_savepoint(true, 2026122500, 'tool', 'turbo');
     }
 
     return true;

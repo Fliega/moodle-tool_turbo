@@ -61,7 +61,7 @@
             <h3 class="h6">{{#str}}storageaudit, tool_turbo{{/str}}</h3>
             <dl class="tturbo-kv small mb-0">
                 <dt>{{#str}}bloat_log, tool_turbo{{/str}}</dt><dd>{{logrows}} · {{#str}}bloat_oldest, tool_turbo, {{logoldestdays}}{{/str}}</dd>
-                <dt>{{#str}}bloat_loglifetime, tool_turbo{{/str}}</dt><dd>{{#loglifetime}}{{loglifetime}}{{/loglifetime}}{{^loglifetime}}<span class="text-warning">{{#str}}never, tool_turbo{{/str}}</span>{{/loglifetime}}</dd>
+                <dt>{{#str}}bloat_loglifetime, tool_turbo{{/str}}</dt><dd>{{#loglifetime}}{{loglifetime}}{{/loglifetime}}{{^loglifetime}}<span class="text-warning-emphasis">{{#str}}never, tool_turbo{{/str}}</span>{{/loglifetime}}</dd>
                 <dt>{{#str}}bloat_tasklog, tool_turbo{{/str}}</dt><dd>{{tasklogrows}}</dd>
                 <dt>{{#str}}bloat_drafts, tool_turbo{{/str}}</dt><dd>{{drafts}}</dd>
                 <dt>{{#str}}bloat_sessions, tool_turbo{{/str}}</dt><dd>{{sessions}}</dd>

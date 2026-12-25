@@ -56,8 +56,9 @@ final class bottleneck_profiler {
      * @param \moodle_page $page
      */
     public static function record(\moodle_page $page): void {
-        global $DB, $PERF;
-        $start = $PERF->starttime ?? ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
+        global $DB;
+        // Not $PERF->starttime: this is the text form of microtime(), with the fraction first.
+        $start = $_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true);
         $pagetype = \core_text::substr((string)$page->pagetype, 0, 100);
         $path = parse_url((string)$page->url->out_as_local_url(false), PHP_URL_PATH) ?: '';
         $DB->insert_record('tool_turbo_telemetry', (object)[

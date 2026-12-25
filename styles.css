@@ -333,6 +333,10 @@
     text-align: center;
     color: var(--tturbo-muted);
 }
+/* A text column keeps a readable width; its table scrolls sideways on small screens. */
+.tturbo-text {
+    min-width: 14rem;
+}
 .tturbo-heat {
     border-collapse: separate;
     border-spacing: 3px;
