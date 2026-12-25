@@ -1,6 +1,10 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.4 (2026-12-26)
+
+- The database report no longer counts every row of the standard log and the task log, which could take minutes on large sites. It shows an approximate number for tables with more than 10,000 rows.
+
 ## 1.0.3 (2026-12-25)
 
 - The page profiler stores the duration of a request. Earlier releases stored the current time instead, so averages, the 95th percentile, the slowest pages and the database share were wrong. The upgrade deletes these samples.

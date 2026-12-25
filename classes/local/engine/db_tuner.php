@@ -130,6 +130,26 @@ final class db_tuner {
     }
 
     /**
+     * Number of rows without counting a large table.
+     *
+     * Small tables are counted. For larger ones the range of the ids is used, which the primary key answers at once.
+     * It is slightly too high when single rows were deleted.
+     *
+     * @param string $table
+     * @param int $exact Tables with up to this many rows are counted.
+     * @return int
+     */
+    public static function approximate_rows(string $table, int $exact = 10000): int {
+        global $DB;
+        $rows = count($DB->get_records($table, null, 'id', 'id', 0, $exact + 1));
+        if ($rows <= $exact) {
+            return $rows;
+        }
+        $range = $DB->get_record_sql('SELECT MIN(id) AS lowest, MAX(id) AS highest FROM {' . $table . '}');
+        return (int)$range->highest - (int)$range->lowest + 1;
+    }
+
+    /**
      * Runs ANALYZE, and OPTIMIZE or VACUUM when enabled, on tables below the size cap.
      *
      * @param int $budget Seconds available.
