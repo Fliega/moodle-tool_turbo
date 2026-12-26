@@ -35,7 +35,7 @@
         <tbody>
         {{#days}}
         <tr><th scope="row">{{name}}</th>
-            {{#cells}}<td class="tturbo-heat__cell tturbo-heat__cell--{{level}}{{#quiet}} tturbo-heat__cell--quiet{{/quiet}}" title="{{hour}}:00 · {{value}} · load {{load}}"><span class="visually-hidden">{{hour}}:00 {{value}}{{#quiet}} quiet{{/quiet}}</span></td>{{/cells}}
+            {{#cells}}<td class="tturbo-heat__cell tturbo-heat__cell--{{level}}{{#quiet}} tturbo-heat__cell--quiet{{/quiet}}" title="{{hour}}:00 · {{value}} · {{#str}}trafficload, tool_turbo, {{load}}{{/str}}"><span class="visually-hidden">{{hour}}:00 {{value}}{{#quiet}} {{#str}}quietwindow, tool_turbo{{/str}}{{/quiet}}</span></td>{{/cells}}
         </tr>
         {{/days}}
         </tbody>

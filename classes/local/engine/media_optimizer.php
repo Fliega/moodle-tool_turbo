@@ -255,6 +255,32 @@ final class media_optimizer {
     }
 
     /**
+     * Why an image was left as it is, in the language of the reader.
+     *
+     * The log keeps the reasons in English, because it is written by cron. Messages of the system are shown as they are.
+     *
+     * @param string $note Text from the log.
+     * @return string
+     */
+    public static function note_text(string $note): string {
+        $reasons = [
+            'protected area' => 'medianote_protected',
+            'gd missing' => 'medianote_nogd',
+            'not an image' => 'medianote_noimage',
+            'too large to process safely' => 'medianote_toolarge',
+            'exif extension missing' => 'medianote_noexif',
+            'decode failed' => 'medianote_unreadable',
+        ];
+        if (isset($reasons[$note])) {
+            return get_string($reasons[$note], 'tool_turbo');
+        }
+        if (preg_match('/^saving below (\d+)%$/', $note, $match)) {
+            return get_string('medianote_saving', 'tool_turbo', $match[1]);
+        }
+        return $note;
+    }
+
+    /**
      * Resizes and re-encodes an image in its own format.
      *
      * @param string $content

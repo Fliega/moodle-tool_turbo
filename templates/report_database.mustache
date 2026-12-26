@@ -51,7 +51,7 @@
             <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
                 <thead><tr><th scope="col">{{#str}}table, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}rows, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}datamb, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}indexmb, tool_turbo{{/str}}</th><th scope="col" class="text-end">{{#str}}reclaimable, tool_turbo{{/str}}</th></tr></thead>
-                <tbody>{{#tables}}<tr><td><code>{{table}}</code></td><td class="text-end">{{rows}}</td><td class="text-end">{{datamb}}</td><td class="text-end">{{indexmb}}</td><td class="text-end">{{freemb}}{{#deadtuples}} · {{deadtuples}} dead{{/deadtuples}}</td></tr>{{/tables}}</tbody>
+                <tbody>{{#tables}}<tr><td><code>{{table}}</code></td><td class="text-end">{{rows}}</td><td class="text-end">{{datamb}}</td><td class="text-end">{{indexmb}}</td><td class="text-end">{{freemb}}{{#deadtuples}} · {{#str}}deadrows, tool_turbo, {{deadtuples}}{{/str}}{{/deadtuples}}</td></tr>{{/tables}}</tbody>
             </table>
             </div>
             <p class="small text-body-secondary mt-2 mb-0">{{#dboptimize}}{{#str}}dboptimize_on, tool_turbo{{/str}}{{/dboptimize}}{{^dboptimize}}{{#str}}dboptimize_off, tool_turbo{{/str}}{{/dboptimize}}</p>
@@ -65,8 +65,8 @@
                 <dt>{{#str}}bloat_tasklog, tool_turbo{{/str}}</dt><dd>{{tasklogrows}}</dd>
                 <dt>{{#str}}bloat_drafts, tool_turbo{{/str}}</dt><dd>{{drafts}}</dd>
                 <dt>{{#str}}bloat_sessions, tool_turbo{{/str}}</dt><dd>{{sessions}}</dd>
-                <dt>tempdir</dt><dd>{{tempmb}} MB</dd>
-                <dt>trashdir</dt><dd>{{trashmb}} MB</dd>
+                <dt>{{#str}}bloat_tempdir, tool_turbo{{/str}}</dt><dd>{{tempmb}} MB</dd>
+                <dt>{{#str}}bloat_trashdir, tool_turbo{{/str}}</dt><dd>{{trashmb}} MB</dd>
             </dl>
         </section>
         {{/bloat}}

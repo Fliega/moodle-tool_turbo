@@ -1,6 +1,10 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.5 (2026-12-26)
+
+- All labels of the database report, the traffic map and the list of images come from the language file and can be translated.
+
 ## 1.0.4 (2026-12-26)
 
 - The database report no longer counts every row of the standard log and the task log, which could take minutes on large sites. It shows an approximate number for tables with more than 10,000 rows.
