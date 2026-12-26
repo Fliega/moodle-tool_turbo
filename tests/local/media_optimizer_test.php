@@ -170,4 +170,18 @@ final class media_optimizer_test extends \advanced_testcase {
         $this->assertCount(1, $vault);
         $this->assertEquals($log->id, reset($vault)->get_itemid());
     }
+
+    /**
+     * Every reason for leaving an image alone has a text, and other messages stay as they are.
+     */
+    public function test_note_text(): void {
+        $source = file_get_contents((new \ReflectionClass(media_optimizer::class))->getFileName());
+        preg_match_all("/(?:none\\(|note = )'([^']+)'(?! \\.)/", $source, $matches);
+        $this->assertGreaterThan(5, count($matches[1]));
+        foreach ($matches[1] as $note) {
+            $this->assertNotSame($note, media_optimizer::note_text($note));
+        }
+        $this->assertSame('Saves less than 10%', media_optimizer::note_text('saving below 10%'));
+        $this->assertSame('Disk full', media_optimizer::note_text('Disk full'));
+    }
 }

@@ -150,7 +150,7 @@ switch ($tab) {
                     'after' => display_size((int)$r->filesizenew),
                     'width' => $r->widthold . ($r->widthnew && $r->widthnew != $r->widthold ? ' → ' . $r->widthnew : '') . ' px',
                     'status' => get_string('mediastatus_' . $r->status, 'tool_turbo'),
-                    'note' => $r->note,
+                    'note' => media_optimizer::note_text((string)$r->note),
                     'canrevert' => $r->status === 'optimised',
                     'time' => userdate($r->timemodified, $fmt),
                 ];
