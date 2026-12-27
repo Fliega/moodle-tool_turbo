@@ -58,17 +58,31 @@ Example:
     exit(0);
 }
 
+$engines = array_filter(array_map('trim', explode(',', (string)$options['engines'])));
+if (!$engines || array_diff($engines, orchestrator::ENGINES)) {
+    cli_error('Unknown engine in --engines. Known: ' . implode(',', orchestrator::ENGINES));
+}
+$dryrun = (bool)$options['dry-run'];
 if ($options['profile'] !== '') {
     $profile = (string)$options['profile'];
     if ($profile !== 'auto' && !in_array($profile, topology_detector::PROFILES, true)) {
         cli_error('Unknown profile ' . $profile);
     }
+    if ($dryrun) {
+        // The plan is made for this profile, the setting stays as it is.
+        $topology = (string)get_config('tool_turbo', 'topology');
+        core_shutdown_manager::register_function(static function () use ($topology) {
+            set_config('topology', $topology, 'tool_turbo');
+            \cache::make('tool_turbo', 'status')->purge();
+        });
+    }
     set_config('topology', $profile === 'auto' ? '' : $profile, 'tool_turbo');
     \cache::make('tool_turbo', 'status')->purge();
 }
-$engines = array_filter(array_map('trim', explode(',', (string)$options['engines'])));
-$dryrun = (bool)$options['dry-run'];
 $results = [];
+if (in_array('muc', $engines, true) && !$options['json'] && \tool_turbo\local\engine\muc_optimizer::plan()['oneserver']) {
+    mtrace(get_string('muconeserver', 'tool_turbo') . ' --profile=cluster_lb');
+}
 if ($options['apply-muc'] && !$dryrun && in_array('muc', $engines, true)) {
     $results['muc'] = \tool_turbo\local\engine\muc_optimizer::apply();
     $engines = array_diff($engines, ['muc']);

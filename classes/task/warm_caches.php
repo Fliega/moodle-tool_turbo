@@ -29,10 +29,11 @@ class warm_caches extends \core\task\adhoc_task {
      * Queues a warm-up, merging with one already waiting.
      *
      * @param string[] $stages
+     * @param string $requestedby Server that has cold caches, when that is the reason.
      */
-    public static function queue(array $stages): void {
+    public static function queue(array $stages, string $requestedby = ''): void {
         $task = new self();
-        $task->set_custom_data(['stages' => array_values($stages)]);
+        $task->set_custom_data(['stages' => array_values($stages)] + ($requestedby === '' ? [] : ['requestedby' => $requestedby]));
         \core\task\manager::queue_adhoc_task($task, true);
     }
 
@@ -56,7 +57,8 @@ class warm_caches extends \core\task\adhoc_task {
             null,
             static function (string $stage, array $r) {
                 mtrace("tool_turbo: warm {$stage}: " . ($r['ok'] ? 'ok' : 'failed') . ' ' . (string)$r['detail']);
-            }
+            },
+            (string)($data->requestedby ?? '')
         );
         mtrace('tool_turbo: warm-up finished in ' . $result['seconds'] . ' s.');
     }

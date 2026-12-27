@@ -72,6 +72,31 @@ final class snapshot_manager_test extends \advanced_testcase {
     }
 
     /**
+     * One change that cannot be undone, or whose target has gone, does not keep the others of the batch.
+     */
+    public function test_batch_goes_on(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('lazyload', '0', 'tool_turbo');
+        set_config('samplerate', '1', 'tool_turbo');
+        $batch = snapshot_manager::new_batch();
+        $first = snapshot_manager::apply('config', 'tool_turbo/lazyload', '1', 'test', $batch);
+        $gone = snapshot_manager::apply('config', 'tool_turbo/neverset', 'x', 'test', $batch);
+        $DB->update_record('tool_turbo_snapshots', (object)['id' => $gone, 'actiontype' => 'muc_mapping',
+            'target' => 'local_removedplugin/data', 'previousstate' => '[]']);
+        $blocked = snapshot_manager::apply('config', 'tool_turbo/samplerate', '5', 'test', $batch);
+        snapshot_manager::apply('config', 'tool_turbo/samplerate', '10', 'test', snapshot_manager::new_batch());
+
+        $this->assertSame(2, snapshot_manager::revert_batch($batch));
+        $this->assertDebuggingCalled();
+        $this->assertSame('0', get_config('tool_turbo', 'lazyload'));
+        $this->assertSame('10', get_config('tool_turbo', 'samplerate'));
+        $this->assertEquals(1, $DB->get_field('tool_turbo_snapshots', 'reverted', ['id' => $first]));
+        $this->assertEquals(1, $DB->get_field('tool_turbo_snapshots', 'reverted', ['id' => $gone]));
+        $this->assertEquals(0, $DB->get_field('tool_turbo_snapshots', 'reverted', ['id' => $blocked]));
+    }
+
+    /**
      * Pausing a scheduled task is recorded and undone.
      */
     public function test_task_state(): void {

@@ -49,6 +49,8 @@ final class topology_detector_test extends \advanced_testcase {
                 topology_detector::STANDALONE_EXTDB],
             'cluster' => [array_merge($base, ['dblocal' => false, 'datarootfs' => 'nfs4', 'datarootnetwork' => true,
                 'redissessions' => true, 'localcacheseparate' => true]), topology_detector::CLUSTER_LB],
+            'cluster without Redis sessions' => [array_merge($base, ['dblocal' => false, 'datarootfs' => 'nfs4',
+                'datarootnetwork' => true]), topology_detector::CLUSTER_LB],
             'kubernetes' => [array_merge($base, ['container' => true, 'dblocal' => false, 'datarootnetwork' => true,
                 'redissessions' => true]), topology_detector::CLOUD_AUTOSCALE],
         ];

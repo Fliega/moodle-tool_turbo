@@ -77,4 +77,37 @@ final class db_tuner_test extends \advanced_testcase {
         $this->assertSame(3, $result['tasklogrows']);
         $this->assertSame($DB->count_records('logstore_standard_log'), $result['logrows']);
     }
+
+    /**
+     * Files in the temporary folder are not deleted earlier than the site itself does it, and old rows of the log only on request.
+     */
+    public function test_prune(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        set_config('maxloadpercore', 1000, 'tool_turbo');
+        $dir = make_temp_directory('turboprune');
+        $create = function (int $days) use ($dir): string {
+            $path = $dir . '/' . $days . 'days';
+            file_put_contents($path, 'x');
+            touch($path, time() - $days * DAYSECS);
+            return $path;
+        };
+        $files = array_map($create, [6, 9, 21]);
+        $DB->insert_record('logstore_standard_log', (object)['eventname' => 'x', 'component' => 'core', 'action' => 'x',
+            'target' => 'x', 'crud' => 'r', 'edulevel' => 0, 'contextid' => 1, 'contextlevel' => CONTEXT_SYSTEM,
+            'contextinstanceid' => 0, 'userid' => 0, 'timecreated' => time() - 100 * DAYSECS]);
+
+        $CFG->tempdatafoldercleanup = 14 * 24;
+        $result = bloat_cleaner::prune();
+        $this->assertSame([true, true, false], array_map('file_exists', $files));
+        $this->assertSame(0, $result['logrows']);
+
+        $CFG->tempdatafoldercleanup = 1;
+        set_config('loglifetime', 0, 'logstore_standard');
+        set_config('logretention', 90, 'tool_turbo');
+        $result = bloat_cleaner::prune();
+        $this->assertSame([true, false, false], array_map('file_exists', $files));
+        $this->assertSame(1, $result['logrows']);
+        $this->assertSame(0, $DB->count_records('logstore_standard_log', ['eventname' => 'x']));
+    }
 }

@@ -53,9 +53,15 @@ final class cache_warmer {
      * @param string[] $stages
      * @param string|null $baseurl Web address of this node for the JS stage; defaults to wwwroot.
      * @param callable|null $progress Receives (stage, message) for CLI output.
+     * @param string $requestedby Server that asked for the warm-up; another one may run it.
      * @return array{stages: array, ready: bool, seconds: float}
      */
-    public static function warm(array $stages = self::STAGES, ?string $baseurl = null, ?callable $progress = null): array {
+    public static function warm(
+        array $stages = self::STAGES,
+        ?string $baseurl = null,
+        ?callable $progress = null,
+        string $requestedby = ''
+    ): array {
         $start = microtime(true);
         $report = [];
         foreach (array_intersect(self::STAGES, $stages) as $stage) {
@@ -79,7 +85,8 @@ final class cache_warmer {
         if ($ready && array_intersect(['theme', 'js'], $stages)) {
             self::write_marker();
         }
-        $result = ['stages' => $report, 'ready' => $ready, 'seconds' => round(microtime(true) - $start, 2)];
+        $result = ['key' => self::revision_key(), 'stages' => $report, 'ready' => $ready,
+            'seconds' => round(microtime(true) - $start, 2), 'requestedby' => $requestedby];
         \tool_turbo\local\findings::store('warm', $result);
         \tool_turbo\event\caches_warmed::fire(null, ['stages' => implode(',', array_keys($report)), 'ready' => $ready,
             'seconds' => $result['seconds']]);
@@ -100,11 +107,21 @@ final class cache_warmer {
         )));
         $configs = [];
         foreach ($names as $name) {
-            if (\core_component::get_component_directory('theme_' . $name)) {
+            if (!\core_component::get_component_directory('theme_' . $name)) {
+                continue;
+            }
+            // Every build changes the address of the stylesheet, and all browsers load it again. So only what is missing.
+            $sub = theme_get_sub_revision_for_theme($name);
+            $missing = array_filter(['ltr', 'rtl'], static fn($direction) => !is_readable(
+                theme_get_css_filename($name, theme_get_revision(), $sub, $direction)
+            ));
+            if ($missing) {
                 $configs[] = \theme_config::load($name);
             }
         }
-        theme_build_css_for_themes($configs, ['ltr', 'rtl'], true);
+        if ($configs) {
+            theme_build_css_for_themes($configs, ['ltr', 'rtl'], true);
+        }
         return implode(', ', $names);
     }
 

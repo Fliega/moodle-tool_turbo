@@ -16,6 +16,10 @@
 
 namespace tool_turbo\task;
 
+use tool_turbo\local\engine\cache_warmer;
+use tool_turbo\local\findings;
+use tool_turbo\local\profiler\system_info;
+
 /**
  * Notices purged caches by a changed theme or JS revision and queues a warm-up.
  *
@@ -45,9 +49,19 @@ class cold_cache_watch extends \core\task\scheduled_task {
         if (!get_config('tool_turbo', 'enabled') || !get_config('tool_turbo', 'autowarm')) {
             return;
         }
-        if (!\tool_turbo\local\engine\cache_warmer::is_ready()) {
-            \tool_turbo\task\warm_caches::queue(\tool_turbo\local\engine\cache_warmer::STAGES);
-            mtrace('tool_turbo: caches are cold for revision ' . \tool_turbo\local\engine\cache_warmer::revision_key()
+        if (!cache_warmer::is_ready()) {
+            $here = system_info::hostname();
+            foreach (findings::since('warm', time() - HOURSECS) as $last) {
+                // Each server counts for itself. Any of them may have run the warm-up that this one asked for.
+                $own = $last['_host'] === $here || ($last['requestedby'] ?? '') === $here;
+                if ($own && !$last['ready'] && ($last['key'] ?? '') === cache_warmer::revision_key()) {
+                    // For example a server that cannot reach its own public address. It would fail every two minutes.
+                    mtrace('tool_turbo: the last warm-up failed, the next one follows an hour later.');
+                    return;
+                }
+            }
+            warm_caches::queue(cache_warmer::STAGES, $here);
+            mtrace('tool_turbo: caches are cold for revision ' . cache_warmer::revision_key()
                 . ', warm-up queued.');
         }
     }

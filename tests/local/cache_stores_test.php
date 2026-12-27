@@ -183,6 +183,40 @@ final class cache_stores_test extends \advanced_testcase {
     }
 
     /**
+     * A second store that could hold a cache is offered for it. A server that does not answer is not.
+     */
+    public function test_store_suitable(): void {
+        $this->add_store('second', 'file');
+        $this->add_store('silent', 'redis', ['server' => '127.0.0.1:1']);
+        \core_cache\factory::reset();
+        $definition = \core_cache\config::instance()->get_definitions()['core/coursemodinfo'];
+        $this->assertTrue(muc_optimizer::store_suitable('core/coursemodinfo', $definition, 'second'));
+        $this->assertFalse(muc_optimizer::store_suitable('core/coursemodinfo', $definition, 'silent'));
+        $this->assertFalse(muc_optimizer::store_suitable('core/coursemodinfo', $definition, 'unknown'));
+        $this->resetDebugging();
+        \core_cache\config_writer::instance()->edit_store_instance('silent', 'redis', []);
+    }
+
+    /**
+     * Applying the plan moves the caches, and undoing it moves them back.
+     */
+    public function test_apply_and_undo(): void {
+        $this->add_store('testapcu', 'apcu');
+        \core_cache\factory::reset();
+        $before = cache_inventory::definition_mappings();
+        $plan = muc_optimizer::plan(topology_detector::STANDALONE_AIO);
+        $this->assertContains('core/string', array_column($plan['changes'], 'definition'));
+        // This cache can only be opened with the kind of database.
+        $plan['changes'][] = ['definition' => 'core/databasemeta', 'to' => ['testapcu']];
+        $result = muc_optimizer::apply($plan);
+        $this->assertSame([count($plan['changes']), []], [$result['applied'], $result['failed']]);
+        $this->assertSame(['testapcu'], cache_inventory::definition_mappings()['core/string']);
+        $this->assertSame([], muc_optimizer::plan(topology_detector::STANDALONE_AIO)['changes']);
+        $this->assertSame($result['applied'], snapshot_manager::revert_batch($result['batchid']));
+        $this->assertSame($before, cache_inventory::definition_mappings());
+    }
+
+    /**
      * The plan keeps settings and capabilities out of APCu.
      */
     public function test_plan_with_apcu(): void {
@@ -199,6 +233,129 @@ final class cache_stores_test extends \advanced_testcase {
                 }
             }
         }
+    }
+
+    /**
+     * Addresses that mean another server on each web node, or one server for all.
+     *
+     * @return array[]
+     */
+    public static function own_server_provider(): array {
+        return [['127.0.0.1', true], ['127.0.0.1:6379', true], ['127.0.1.1:6379', true], ['localhost:6379', true],
+            ['LOCALHOST', true], ['tls://localhost:6379', true], ['/run/redis.sock', true], ['unix:///run/redis.sock', true],
+            ['[::1]:6379', true], ['::1', true], ["10.0.0.5:7000\nlocalhost:7001", true], ['', true],
+            ['10.0.0.5:6379', false], ['redis.example.org', false], ['localhost.example.org:6379', false],
+            ["10.0.0.5:7000\n10.0.0.6:7000", false], [strtolower((string)gethostname()) . ':6379', false]];
+    }
+
+    /**
+     * Each web server has its own localhost. The name of a server means the same one everywhere.
+     *
+     * @dataProvider own_server_provider
+     * @param string $address
+     * @param bool $expected
+     */
+    #[DataProvider('own_server_provider')]
+    public function test_own_server(string $address, bool $expected): void {
+        $this->assertSame($expected, \tool_turbo\local\profiler\system_info::is_loopback($address));
+    }
+
+    /**
+     * On several web servers, a Redis on localhost would hold other roles and settings on each of them.
+     */
+    public function test_no_local_redis_on_a_cluster(): void {
+        $this->add_store('near', 'redis', ['server' => '127.0.0.1:1']);
+        \core_cache\factory::reset();
+        $plans = array_map(muc_optimizer::plan(...), [topology_detector::CLUSTER_LB, topology_detector::CLOUD_AUTOSCALE]);
+        $this->resetDebugging();
+        \core_cache\config_writer::instance()->edit_store_instance('near', 'redis', []);
+        foreach ($plans as $plan) {
+            $reasons = array_column($plan['skipped'], 'reason', 'definition');
+            $this->assertSame('skip_localredis', $reasons['core/roledefs'] ?? null);
+            $this->assertSame('skip_localredis', $reasons['core/coursemodinfo'] ?? null);
+            $this->assertSame([], $plan['changes']);
+            $this->assertFalse($plan['oneserver']);
+        }
+    }
+
+    /**
+     * A cache that somebody has already put into a store of the right kind stays there.
+     */
+    public function test_plan_keeps_chosen_stores(): void {
+        $this->add_store('first', 'apcu');
+        $this->add_store('second', 'apcu', ['prefix' => 'b']);
+        $this->add_store('files', 'file');
+        $writer = \core_cache\config_writer::instance();
+        $writer->set_definition_mappings('core/string', ['files', 'second']);
+        $writer->set_definition_mappings('core/langmenu', ['files']);
+        \core_cache\factory::reset();
+        $plan = muc_optimizer::plan(topology_detector::STANDALONE_AIO);
+        $changes = array_column($plan['changes'], 'to', 'definition');
+        $this->assertArrayNotHasKey('core/string', $changes);
+        $this->assertSame('files, second', array_column($plan['unchanged'], 'store', 'definition')['core/string']);
+        $this->assertSame(['first'], $changes['core/langmenu'] ?? null);
+    }
+
+    /**
+     * An undo works without a store that was deleted meanwhile, and says which one it was.
+     */
+    public function test_undo_without_old_store(): void {
+        $this->add_store('old', 'file');
+        $this->add_store('kept', 'file');
+        $this->add_store('new', 'file');
+        $writer = \core_cache\config_writer::instance();
+        $writer->set_definition_mappings('core/string', ['old', 'kept']);
+        $writer->set_definition_mappings('core/langmenu', ['old']);
+        $batch = snapshot_manager::new_batch();
+        $string = snapshot_manager::apply('muc_mapping', 'core/string', ['new'], 'muc_optimizer', $batch);
+        $menu = snapshot_manager::apply('muc_mapping', 'core/langmenu', ['new'], 'muc_optimizer', $batch);
+        \core_cache\config_writer::instance()->delete_store_instance('old');
+        $this->assertSame(['old'], snapshot_manager::missing_stores([$string, $menu]));
+        $this->assertSame(2, snapshot_manager::revert_batch($batch));
+        $this->assertDebuggingNotCalled();
+        $mappings = cache_inventory::definition_mappings();
+        $this->assertSame(['kept'], $mappings['core/string']);
+        $this->assertArrayNotHasKey('core/langmenu', $mappings);
+        $this->assertSame([], snapshot_manager::missing_stores([$string, $menu]));
+    }
+
+    /**
+     * A change that was made stays on record when emptying the cache fails afterwards.
+     */
+    public function test_failed_purge_keeps_record(): void {
+        global $DB;
+        $this->add_store('new', 'file');
+        // A cache that asks for an identifier which Turbo does not know cannot be opened.
+        $config = \cache_config_testing::instance();
+        $config->phpunit_add_definition('phpunit/turbo', ['mode' => \cache_store::MODE_APPLICATION, 'component' => 'phpunit',
+            'area' => 'turbo', 'requireidentifiers' => ['unknown']]);
+        $result = muc_optimizer::apply(['changes' => [['definition' => 'phpunit/turbo', 'to' => ['new']]]]);
+        $this->assertCount(1, $result['failed']);
+        $this->assertSame(['new'], cache_inventory::definition_mappings()['phpunit/turbo']);
+        $this->assertTrue($DB->record_exists('tool_turbo_snapshots', ['target' => 'phpunit/turbo', 'reverted' => 0]));
+        // A change that was refused is not on record.
+        $result = muc_optimizer::apply(['changes' => [['definition' => 'core/string', 'to' => ['missing']]]]);
+        $this->assertCount(1, $result['failed']);
+        $this->assertFalse($DB->record_exists('tool_turbo_snapshots', ['target' => 'core/string']));
+    }
+
+    /**
+     * Caches do not return to a Redis that does not answer, and the calm hour starts again.
+     */
+    public function test_silent_redis_is_not_calm(): void {
+        global $DB;
+        $this->add_store('silent', 'redis', ['server' => '127.0.0.1:1']);
+        $DB->insert_record('tool_turbo_snapshots', (object)['actiontype' => 'muc_mapping', 'target' => 'core/questiondata',
+            'source' => 'redis_guardian', 'batchid' => 'b1', 'previousstate' => '["silent"]', 'newstate' => '[]', 'userid' => 0,
+            'reverted' => 0, 'timereverted' => 0, 'timecreated' => time() - DAYSECS]);
+        set_config('redisautorestore', 1, 'tool_turbo');
+        set_config('redicalmsince', time() - 2 * HOURSECS, 'tool_turbo');
+        $result = redis_guardian::guard();
+        $this->resetDebugging();
+        \core_cache\config_writer::instance()->edit_store_instance('silent', 'redis', []);
+        $this->assertSame([], $result['restored']);
+        $this->assertArrayNotHasKey('core/questiondata', cache_inventory::definition_mappings());
+        $this->assertEquals(0, get_config('tool_turbo', 'redicalmsince'));
     }
 
     /**

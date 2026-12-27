@@ -73,7 +73,11 @@ if ($options['status']) {
 }
 if ($options['disable']) {
     $conditions = $options['id'] ? ['id' => (int)$options['id']] : ['status' => 'active'];
-    foreach ($DB->get_records('tool_turbo_exam_windows', $conditions) as $w) {
+    $windows = $DB->get_records('tool_turbo_exam_windows', $conditions);
+    if ($options['id'] && !$windows) {
+        cli_error('There is no window #' . (int)$options['id']);
+    }
+    foreach ($windows as $w) {
         exam_shield::disarm((int)$w->id, true);
         mtrace("Disarmed #{$w->id} {$w->name}");
     }
@@ -86,6 +90,11 @@ if ($start === false) {
 }
 $end = $start + max(5, (int)$options['duration']) * MINSECS;
 $courseids = array_filter(array_map('intval', explode(',', (string)$options['courseid'])));
+foreach ($courseids as $courseid) {
+    if (!$DB->record_exists('course', ['id' => $courseid])) {
+        cli_error("Course {$courseid} does not exist");
+    }
+}
 $id = exam_shield::schedule((string)$options['name'], $courseids, $start, $end);
 mtrace("Scheduled window #{$id} until " . userdate($end, '%Y-%m-%d %H:%M'));
 if ($start <= time()) {

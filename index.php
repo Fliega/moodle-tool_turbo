@@ -34,6 +34,7 @@ require_capability('tool/turbo:view', $context);
 
 $PAGE->requires->js_call_amd('tool_turbo/dashboard', 'init', ['[data-region="tturbo-root"]']);
 
+\tool_turbo\local\profiler\system_info::remember_runtime();
 \tool_turbo\event\dashboard_viewed::fire(null, ['view' => $view === 'topology' ? 'topology' : 'commandcenter']);
 echo $OUTPUT->header();
 if ($view === 'topology') {

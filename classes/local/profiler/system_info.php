@@ -73,6 +73,8 @@ final class system_info {
                 $limitmb = intdiv((int)trim($limit), 1048576);
                 if ($limitmb > 0 && ($total === null || $limitmb < $total)) {
                     $total = $limitmb;
+                    // The host may have more free memory than the container may use.
+                    $available = $available === null ? null : min($available, $limitmb);
                 }
                 break;
             }
@@ -199,6 +201,43 @@ final class system_info {
     }
 
     /**
+     * PHP settings and memory caches of this process.
+     *
+     * @return array{opcache: array, apcu: bool, realpath: int, maxinputvars: int}
+     */
+    public static function runtime(): array {
+        return [
+            'opcache' => self::opcache(),
+            'apcu' => self::apcu()['enabled'],
+            'realpath' => self::ini_bytes(ini_get('realpath_cache_size')),
+            'maxinputvars' => (int)ini_get('max_input_vars'),
+        ];
+    }
+
+    /**
+     * The same facts for the web server. Cron and the command line have PHP settings of their own, usually without OPcache
+     * and APCu, so they use what a Turbo page saw last.
+     *
+     * @param bool $cli
+     * @return array|null Null when no page has been opened yet.
+     */
+    public static function web_runtime(bool $cli = CLI_SCRIPT): ?array {
+        return $cli ? \tool_turbo\local\findings::latest('runtime') : self::runtime();
+    }
+
+    /**
+     * Keeps the facts of the web server for cron. Called by the pages of the tool.
+     *
+     * @param int $maxage Seconds a stored result stays good enough.
+     */
+    public static function remember_runtime(int $maxage = HOURSECS): void {
+        $last = \tool_turbo\local\findings::latest('runtime');
+        if (!$last || $last['_time'] <= time() - $maxage) {
+            \tool_turbo\local\findings::store('runtime', self::runtime());
+        }
+    }
+
+    /**
      * Converts a php.ini size such as 256M to bytes.
      *
      * @param string|false $value
@@ -229,12 +268,27 @@ final class system_info {
      * @return bool
      */
     public static function is_local_host(string $host): bool {
-        $host = trim($host);
-        if ($host === '' || str_starts_with($host, '/') || str_starts_with($host, 'unix:')) {
-            return true;
+        $name = preg_replace('/:\d+$/', '', strtolower(trim($host)));
+        return self::is_loopback($host) || $name === strtolower(gethostname() ?: '');
+    }
+
+    /**
+     * Whether an address means another server on every machine: localhost or a socket. A Redis cluster has several addresses.
+     *
+     * @param string $address
+     * @return bool
+     */
+    public static function is_loopback(string $address): bool {
+        foreach (preg_split('/[\s,]+/', strtolower(trim($address))) as $host) {
+            $host = preg_replace('#^(tls|ssl|tcp|redis|rediss)://#', '', $host);
+            if ($host === '' || $host[0] === '/' || str_starts_with($host, 'unix:')) {
+                return true;
+            }
+            if (preg_match('/^(localhost|127(\.\d+){3}|\[::1\])(:\d+)?$|^::1$/', $host)) {
+                return true;
+            }
         }
-        $name = preg_replace('/:\d+$/', '', trim($host, '[]'));
-        return in_array(strtolower($name), ['localhost', '127.0.0.1', '::1', strtolower(gethostname() ?: '')], true);
+        return false;
     }
 
     /**

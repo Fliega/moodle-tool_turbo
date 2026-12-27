@@ -96,12 +96,13 @@ final class bloat_cleaner {
         }
 
         $tempdir = $CFG->tempdir ?? ($CFG->dataroot . '/temp');
-        $cutoff = time() - 7 * DAYSECS;
+        // Never earlier than the site itself would do it.
+        $cutoff = time() - max(7 * DAYSECS, (int)($CFG->tempdatafoldercleanup ?? 0) * HOURSECS);
         if (is_dir($tempdir)) {
             $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(
                 $tempdir,
                 \FilesystemIterator::SKIP_DOTS
-            ), \RecursiveIteratorIterator::CHILD_FIRST);
+            ), \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD);
             foreach ($iterator as $item) {
                 if (time() >= $deadline) {
                     break;
@@ -133,7 +134,11 @@ final class bloat_cleaner {
         $bytes = 0;
         $count = 0;
         try {
-            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+            $iterator = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::LEAVES_ONLY,
+                \RecursiveIteratorIterator::CATCH_GET_CHILD
+            );
             foreach ($iterator as $item) {
                 if ($item->isFile()) {
                     $bytes += $item->getSize();

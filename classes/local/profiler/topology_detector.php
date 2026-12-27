@@ -74,7 +74,7 @@ final class topology_detector {
             'container' => system_info::in_container(),
             'cpucores' => system_info::cpu_cores(),
             'rammb' => $memory['total'],
-            'apcu' => system_info::apcu()['enabled'],
+            'apcu' => !empty(system_info::web_runtime()['apcu']),
             'redis' => (bool)$redis,
             'redislocal' => $redislocal,
             'redissessions' => cache_inventory::session_handler() === 'redis',
@@ -102,7 +102,9 @@ final class topology_detector {
             $evidence[] = 'evidence_container';
         }
         if (!empty($s['datarootnetwork'])) {
-            $scores[self::CLUSTER_LB] += 45;
+            // Outweighs a remote database with APCu. A single server taken for a cluster loses some speed, a cluster taken for a
+            // single server could keep other roles on each node.
+            $scores[self::CLUSTER_LB] += 55;
             $scores[self::CLOUD_AUTOSCALE] += 10;
             $evidence[] = 'evidence_networkfs';
         }

@@ -99,7 +99,12 @@ final class redis_guardian {
         $pressure = false;
         $calm = (bool)$status;
         foreach ($status as $s) {
-            if (!$s['reachable'] || $s['source'] !== 'muc') {
+            if ($s['source'] !== 'muc') {
+                continue;
+            }
+            if (!$s['reachable']) {
+                // Caches must not return to a server that does not answer.
+                $calm = false;
                 continue;
             }
             $key = 'redisevicted_' . md5($s['label']);
@@ -125,6 +130,9 @@ final class redis_guardian {
             } else if (time() - $since >= HOURSECS) {
                 $restored = self::restore();
             }
+        } else if (!$calm) {
+            // The hour starts again.
+            set_config('redicalmsince', 0, 'tool_turbo');
         }
         $result = ['status' => $status, 'demoted' => $demoted, 'restored' => $restored, 'pressure' => $pressure];
         \tool_turbo\local\findings::store('redis', $result + ['serializer' => self::serializer_report()]);
