@@ -93,4 +93,38 @@ final class cache_warmer_test extends \advanced_testcase {
         $CFG->themerev = 6;
         $this->assertSame(1, $queued());
     }
+
+    /**
+     * The hour also counts when several servers run cron: each has its own, wherever its warm-up was run.
+     */
+    public function test_failed_warm_up_waits_on_each_server(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $CFG->themerev = 5;
+        $CFG->jsrev = 5;
+        $queued = function (): int {
+            global $DB;
+            $DB->delete_records('task_adhoc');
+            (new \tool_turbo\task\cold_cache_watch())->execute();
+            return $DB->count_records('task_adhoc');
+        };
+        $this->expectOutputRegex('/an hour later/');
+        $this->assertSame(1, $queued());
+        $task = \core\task\manager::get_adhoc_tasks(\tool_turbo\task\warm_caches::class);
+        $here = \tool_turbo\local\profiler\system_info::hostname();
+        $this->assertSame($here, reset($task)->get_custom_data()->requestedby);
+
+        // This server failed, another one after it.
+        cache_warmer::warm(['js'], 'http://127.0.0.1:1');
+        $DB->set_field('tool_turbo_findings', 'timecreated', time() - MINSECS, []);
+        $row = $DB->get_record('tool_turbo_findings', ['kind' => 'warm'], '*', MUST_EXIST);
+        $other = $DB->insert_record('tool_turbo_findings', (object)(['hostname' => 'web2', 'timecreated' => time()] + (array)$row));
+        $this->assertSame(0, $queued());
+        // Only the other server failed: this one may try.
+        $DB->delete_records_select('tool_turbo_findings', 'id <> ?', [$other]);
+        $this->assertSame(1, $queued());
+        // The other server ran the warm-up that this one had asked for.
+        $DB->set_field('tool_turbo_findings', 'data', json_encode(['requestedby' => $here] + json_decode($row->data, true)), []);
+        $this->assertSame(0, $queued());
+    }
 }

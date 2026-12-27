@@ -84,6 +84,16 @@ Do these twice: with the plan applied, and with *Lazy load images and embeds* sw
 - [ ] TP-34 Stop Redis. Pages still open, the Command Center shows that Redis does not answer, and the guard ends within seconds.
 - [ ] TP-35 Redis accepts the connection but never answers. The page of the report opens within 3 seconds.
 - [ ] TP-36 No password of a store appears in the tables, reports and logs of the plugin.
+- [ ] TP-37 Topology *Load-balanced cluster* and a single Redis store with the server `127.0.0.1`: every shared cache is listed as skipped because of
+  localhost. With the address of another machine, the plan uses it. Auto: `test_no_local_redis_on_a_cluster`
+- [ ] TP-38 Topology *Standalone all-in-one* with the same store: a warning above *Apply plan* asks whether several web servers run the site and links to
+  the topology.
+- [ ] TP-39 Map *Language string cache* to a file store and APCu yourself, in this order. The plan lists it as already right. Auto:
+  `test_plan_keeps_chosen_stores`
+- [ ] TP-80 Create the file store `oldstore`, map a cache to it, apply the plan, delete `oldstore`, undo. The message names `oldstore`, and the cache uses the
+  default store. Auto: `test_undo_without_old_store`
+- [ ] TP-81 Fill Redis so that the guard moves the caches, then stop Redis for more than an hour. The caches stay on the disk until Redis has answered for an
+  hour. Auto: `test_silent_redis_is_not_calm`
 
 ## Images
 
@@ -92,6 +102,9 @@ Do these twice: with the plan applied, and with *Lazy load images and embeds* sw
 - [ ] TP-42 Submissions, feedback, quiz questions, profile pictures and backups are never touched, also when somebody adds their area to the setting.
 - [ ] TP-43 A broken file with the ending `.jpg` is skipped with a note, and the task goes on.
 - [ ] TP-44 Delete the page. The kept originals are deleted as well.
+- [ ] TP-45 Name a transparent PNG file `logo.jpg` and a photo `photo.png`, both wider than 1920 pixels, and optimise them. Both open in the browser, and the
+  logo is still transparent. Auto: `test_wrong_name`, `test_repair_wrong_name`
+- [ ] TP-46 Start an exam window and update from 1.0.5. The task that restores images waits and says so; it runs after the window. Auto: `test_repair_waits`
 
 ## Exam Shield
 
@@ -110,7 +123,7 @@ Do these twice: with the plan applied, and with *Lazy load images and embeds* sw
   error and exit code 1.
 - [ ] TP-63 `optimize.php --dry-run --profile=cluster_lb` changes nothing: compare the topology in the Command Center before and after.
 - [ ] TP-64 Make the theme fail (a syntax error in the custom SCSS), then purge the caches. The warm-up reports the failure and tries again after an hour,
-  not every two minutes.
+  not every two minutes. The same with two servers that run cron. Auto: `test_failed_warm_up_waits_on_each_server`
 - [ ] TP-65 With log retention on, only rows older than the setting go, and never if Moodle deletes logs itself.
 - [ ] TP-66 Start a job, change to another tab for a minute, come back. The number of waiting jobs is right within 10 seconds.
 - [ ] TP-67 Log out in a second tab while a job waits. The page leads to the login within 10 seconds, without a row of messages.

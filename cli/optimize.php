@@ -80,6 +80,9 @@ if ($options['profile'] !== '') {
     \cache::make('tool_turbo', 'status')->purge();
 }
 $results = [];
+if (in_array('muc', $engines, true) && !$options['json'] && \tool_turbo\local\engine\muc_optimizer::plan()['oneserver']) {
+    mtrace(get_string('muconeserver', 'tool_turbo') . ' --profile=cluster_lb');
+}
 if ($options['apply-muc'] && !$dryrun && in_array('muc', $engines, true)) {
     $results['muc'] = \tool_turbo\local\engine\muc_optimizer::apply();
     $engines = array_diff($engines, ['muc']);

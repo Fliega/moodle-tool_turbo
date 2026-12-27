@@ -98,7 +98,7 @@ Version 1.0.6, 26 December 2026:
 
 | What | How much |
 | --- | --- |
-| Unit tests | 99 tests with 539 checks on Moodle 5.3 with PostgreSQL and MariaDB |
+| Unit tests | 126 tests with 624 checks on Moodle 5.3 with PostgreSQL and MariaDB |
 | Browser tests | 4 scenarios with 45 steps, in Chrome |
 | Content for the right person | 81 pages compared for 9 people with all caches moved; 92 pages compared for 4 people with lazy loading |
 | Undo | Uninstalling after all engines had run: 176 tasks, 577 settings, all cache mappings and 61 images as before |
@@ -134,7 +134,7 @@ tasks, settings) and restores the optimised images.
 | --- | --- | --- |
 | Topology profile | Detect automatically | Deployment profile used by all engines |
 | Warm caches automatically | On | Warm-up after a purge or a theme change |
-| Apply the cache store plan automatically | Off | Lets the command line and the maintenance task apply the plan |
+| Apply the cache store plan automatically | Off | Lets `cli/optimize.php` apply the plan without `--apply-muc`; no scheduled task does this |
 | Pause background work above | 0.8 load per core | Turbo tasks pause above this load |
 | Quiet windows | Learned from traffic | Learned or fixed hours for maintenance |
 | Lazy load images and embeds | Off | Quiz attempts, login and administration pages are never changed |
@@ -152,7 +152,8 @@ decisions.
 
 1. Check the detected topology next to the title of the Command Center, and change it under *Topology* if it is wrong.
 2. Work through *Next best actions* from the top. Each entry links to the report or setting concerned.
-3. Open *Cache stores*, review the plan and select *Apply plan*.
+3. Open *Cache stores*, review the plan and select *Apply plan*. A cache that you have already put into a store of the right kind
+   stays there.
 4. Transfer the relevant settings of the *Server blueprint* to the server configuration and reload PHP.
 5. Schedule a window under *Exam Shield* before the next exam.
 
@@ -189,6 +190,9 @@ settings pages need `moodle/site:config`.
 - Log rows deleted by *Turbo log retention* cannot be restored, and table rebuilds and refreshed statistics cannot be
   undone.
 - The load per core needs `/proc` or `sys_getloadavg()`. On Windows servers, only memory is considered.
+- PHP cannot see a load balancer. A cluster without a network file system for dataroot and without Redis sessions looks like a
+  single server. Before the plan uses a Redis on localhost, the page asks to check the topology; with several web servers,
+  set it to *Load-balanced cluster* yourself.
 - The cache router does not create cache stores or store credentials. Create the APCu and Redis stores first.
 - Table statistics are read from MySQL, MariaDB and PostgreSQL only.
 - Benchmarks measure the node that runs cron. On clusters, run `cli/benchmark.php` on each node to compare them.

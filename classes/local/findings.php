@@ -65,7 +65,33 @@ final class findings {
         if (!$rows) {
             return null;
         }
-        $row = reset($rows);
+        return self::decode(reset($rows));
+    }
+
+    /**
+     * Results of a kind from all servers since a time, newest first.
+     *
+     * @param string $kind
+     * @param int $since
+     * @return array[] As returned by latest().
+     */
+    public static function since(string $kind, int $since): array {
+        global $DB;
+        return array_values(array_map(self::decode(...), $DB->get_records_select(
+            'tool_turbo_findings',
+            'kind = ? AND timecreated > ?',
+            [$kind, $since],
+            'timecreated DESC, id DESC'
+        )));
+    }
+
+    /**
+     * The result of a record, with its time and server.
+     *
+     * @param \stdClass $row
+     * @return array
+     */
+    private static function decode(\stdClass $row): array {
         $data = json_decode($row->data, true) ?: [];
         $data['_time'] = (int)$row->timecreated;
         $data['_host'] = $row->hostname;

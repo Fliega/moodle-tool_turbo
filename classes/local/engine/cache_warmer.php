@@ -53,9 +53,15 @@ final class cache_warmer {
      * @param string[] $stages
      * @param string|null $baseurl Web address of this node for the JS stage; defaults to wwwroot.
      * @param callable|null $progress Receives (stage, message) for CLI output.
+     * @param string $requestedby Server that asked for the warm-up; another one may run it.
      * @return array{stages: array, ready: bool, seconds: float}
      */
-    public static function warm(array $stages = self::STAGES, ?string $baseurl = null, ?callable $progress = null): array {
+    public static function warm(
+        array $stages = self::STAGES,
+        ?string $baseurl = null,
+        ?callable $progress = null,
+        string $requestedby = ''
+    ): array {
         $start = microtime(true);
         $report = [];
         foreach (array_intersect(self::STAGES, $stages) as $stage) {
@@ -80,7 +86,7 @@ final class cache_warmer {
             self::write_marker();
         }
         $result = ['key' => self::revision_key(), 'stages' => $report, 'ready' => $ready,
-            'seconds' => round(microtime(true) - $start, 2)];
+            'seconds' => round(microtime(true) - $start, 2), 'requestedby' => $requestedby];
         \tool_turbo\local\findings::store('warm', $result);
         \tool_turbo\event\caches_warmed::fire(null, ['stages' => implode(',', array_keys($report)), 'ready' => $ready,
             'seconds' => $result['seconds']]);

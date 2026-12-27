@@ -16,6 +16,8 @@
 
 namespace tool_turbo\local\remediation;
 
+use tool_turbo\local\profiler\cache_inventory;
+
 /**
  * Records the state before every automated change and restores it on request.
  *
@@ -62,7 +64,7 @@ final class snapshot_manager {
      * @param string $source Engine name.
      * @param string $batchid
      * @return int Snapshot id.
-     * @throws \moodle_exception When applying fails; nothing is recorded then.
+     * @throws \moodle_exception When applying fails. It is only recorded then if the state has changed.
      */
     public static function apply(string $type, string $target, $newstate, string $source, string $batchid): int {
         global $DB;
@@ -88,7 +90,10 @@ final class snapshot_manager {
         try {
             self::write_state($type, $target, $newstate);
         } catch (\Throwable $e) {
-            $DB->delete_records('tool_turbo_snapshots', ['id' => $id]);
+            // When only emptying the cache failed, the change itself is made and must stay on record.
+            if (self::read_state($type, $target) === $previous) {
+                $DB->delete_records('tool_turbo_snapshots', ['id' => $id]);
+            }
             throw new \moodle_exception('errorapply', 'tool_turbo', '', $e->getMessage());
         }
         \tool_turbo\event\change_applied::fire((int)$id, ['actiontype' => $type,
@@ -118,7 +123,12 @@ final class snapshot_manager {
         }
         // Nothing is left to undo when the cache, store or task went away with its plugin.
         if (!self::is_gone($snap->actiontype, $snap->target)) {
-            self::write_state($snap->actiontype, $snap->target, json_decode($snap->previousstate, true));
+            $previous = json_decode($snap->previousstate, true);
+            if ($snap->actiontype === 'muc_mapping') {
+                // Without a store that was deleted since then. With none left, the cache uses the default store.
+                $previous = array_intersect((array)$previous, array_keys(cache_inventory::stores()));
+            }
+            self::write_state($snap->actiontype, $snap->target, $previous);
         }
         $DB->update_record('tool_turbo_snapshots', (object)['id' => $snap->id, 'reverted' => 1, 'timereverted' => time()]);
         \tool_turbo\event\change_reverted::fire((int)$snap->id, ['actiontype' => $snap->actiontype, 'target' => $snap->target]);
@@ -143,6 +153,23 @@ final class snapshot_manager {
             }
         }
         return $count;
+    }
+
+    /**
+     * Stores that an undo would need and that were deleted since the change.
+     *
+     * @param int[] $ids Snapshots; those already undone do not count.
+     * @return string[]
+     */
+    public static function missing_stores(array $ids): array {
+        global $DB;
+        $names = [];
+        foreach ($DB->get_records_list('tool_turbo_snapshots', 'id', $ids, 'id') as $snap) {
+            if ($snap->actiontype === 'muc_mapping' && !$snap->reverted && !self::is_gone('muc_mapping', $snap->target)) {
+                $names = array_merge($names, (array)json_decode($snap->previousstate, true));
+            }
+        }
+        return array_values(array_unique(array_diff($names, array_keys(cache_inventory::stores()))));
     }
 
     /**
@@ -189,9 +216,9 @@ final class snapshot_manager {
     public static function read_state(string $type, string $target) {
         switch ($type) {
             case 'muc_mapping':
-                return \tool_turbo\local\profiler\cache_inventory::definition_mappings()[$target] ?? [];
+                return cache_inventory::definition_mappings()[$target] ?? [];
             case 'store_config':
-                $stores = \tool_turbo\local\profiler\cache_inventory::stores();
+                $stores = cache_inventory::stores();
                 if (!isset($stores[$target])) {
                     return null;
                 }
@@ -233,7 +260,7 @@ final class snapshot_manager {
                 if (!is_array($state)) {
                     throw new \moodle_exception('errorapply', 'tool_turbo', '', $target);
                 }
-                $stores = \tool_turbo\local\profiler\cache_inventory::stores();
+                $stores = cache_inventory::stores();
                 if (!isset($stores[$target])) {
                     throw new \moodle_exception('errorapply', 'tool_turbo', '', $target);
                 }

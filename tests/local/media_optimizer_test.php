@@ -58,6 +58,9 @@ final class media_optimizer_test extends \advanced_testcase {
         if (!function_exists('imagecreatetruecolor')) {
             $this->markTestSkipped('GD is not available.');
         }
+        // The load of the test machine must not stop the work.
+        $this->resetAfterTest();
+        set_config('maxloadpercore', 1000, 'tool_turbo');
     }
 
     /**
@@ -65,14 +68,14 @@ final class media_optimizer_test extends \advanced_testcase {
      */
     public function test_reencode_scales_down(): void {
         $this->resetAfterTest();
-        $result = media_optimizer::reencode($this->photo(3000, 1500), 'image/jpeg');
+        $result = media_optimizer::reencode($this->photo(3000, 1500));
         $this->assertNotNull($result['data']);
         $this->assertSame(3000, $result['widthold']);
         $this->assertSame(1920, $result['widthnew']);
         $size = getimagesizefromstring($result['data']);
         $this->assertSame([1920, 960], [$size[0], $size[1]]);
         $this->assertSame('image/jpeg', $size['mime']);
-        $this->assertNull(media_optimizer::reencode('not an image', 'image/jpeg')['data']);
+        $this->assertNull(media_optimizer::reencode('not an image')['data']);
     }
 
     /**
@@ -127,7 +130,7 @@ final class media_optimizer_test extends \advanced_testcase {
         imagefilledrectangle($image, 0, 0, 400, 300, 0xff0000);
         ob_start();
         imagejpeg($image, null, 100);
-        $data = media_optimizer::reencode($this->turned((string)ob_get_clean(), $orientation), 'image/jpeg')['data'];
+        $data = media_optimizer::reencode($this->turned((string)ob_get_clean(), $orientation))['data'];
         $result = imagecreatefromstring($data);
         [$width, $height] = [imagesx($result), imagesy($result)];
         $this->assertSame($orientation > 4, $height > $width);
@@ -141,22 +144,22 @@ final class media_optimizer_test extends \advanced_testcase {
     public function test_special_images(): void {
         $this->resetAfterTest();
         $animated = $this->png_with_chunk('acTL', pack('NN', 2, 0));
-        $this->assertSame('animated', media_optimizer::reencode($animated, 'image/png')['note']);
+        $this->assertSame('animated', media_optimizer::reencode($animated)['note']);
 
-        $profile = str_repeat("\0", 16) . 'RGB ' . str_repeat('Display P3', 30);
+        $profile = str_pad(str_repeat("\0", 16) . 'RGB ', 200, 'Display P3');
         $png = $this->png_with_chunk('iCCP', "Display P3\0\0" . gzcompress($profile));
-        $result = media_optimizer::reencode($png, 'image/png')['data'];
+        $result = media_optimizer::reencode($png)['data'];
         $this->assertStringContainsString("iCCPDisplay P3\0", $result);
         $this->assertSame(1920, getimagesizefromstring($result)[0]);
 
         $segment = static fn(string $icc) => "\xff\xe2" . pack('n', strlen($icc) + 16) . "ICC_PROFILE\0\1\1" . $icc;
         $photo = $this->photo(2400, 1200);
-        $result = media_optimizer::reencode(substr($photo, 0, 2) . $segment($profile) . substr($photo, 2), 'image/jpeg')['data'];
+        $result = media_optimizer::reencode(substr($photo, 0, 2) . $segment($profile) . substr($photo, 2))['data'];
         $this->assertStringContainsString($segment($profile), $result);
         $this->assertSame(1920, imagesx(imagecreatefromstring($result)));
         // The result is always RGB, so a profile for grey does not fit.
         $grey = str_replace('RGB ', 'GRAY', $profile);
-        $result = media_optimizer::reencode(substr($photo, 0, 2) . $segment($grey) . substr($photo, 2), 'image/jpeg')['data'];
+        $result = media_optimizer::reencode(substr($photo, 0, 2) . $segment($grey) . substr($photo, 2))['data'];
         $this->assertStringNotContainsString('ICC_PROFILE', $result);
     }
 
@@ -182,7 +185,7 @@ final class media_optimizer_test extends \advanced_testcase {
         $files['replaced']->replace_file_with($new);
 
         $this->expectOutputRegex('/left as it is/');
-        $first = media_optimizer::repair(0, 1);
+        $first = media_optimizer::repair(0, PHP_INT_MAX, 1);
         $this->assertNotNull($first);
         $this->assertNull(media_optimizer::repair($first));
         $hash = static fn($name) => $fs->get_file_by_id($files[$name]->get_id())->get_contenthash();
@@ -191,6 +194,114 @@ final class media_optimizer_test extends \advanced_testcase {
         $this->assertSame($new->get_contenthash(), $hash('replaced'));
         $this->assertFalse($DB->record_exists('tool_turbo_media_log', ['fileid' => $files['mirrored']->get_id()]));
         $this->assertSame(2, $DB->count_records('tool_turbo_media_log', ['status' => 'optimised']));
+    }
+
+    /**
+     * A PNG image with a colour profile and a transparent corner.
+     *
+     * @return string
+     */
+    private function transparent_png(): string {
+        $image = imagecreatefromstring($this->photo(2400, 1200));
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagefilledrectangle($image, 0, 0, 400, 300, 0x7fffffff);
+        ob_start();
+        imagepng($image, null, 1);
+        $png = (string)ob_get_clean();
+        $data = "Display P3\0\0" . gzcompress(str_pad(str_repeat("\0", 16) . 'RGB ', 200, 'Display P3'));
+        $chunk = pack('N', strlen($data)) . 'iCCP' . $data . pack('N', crc32('iCCP' . $data));
+        return substr($png, 0, 33) . $chunk . substr($png, 33);
+    }
+
+    /**
+     * A JPEG image with a colour profile, held by the camera as given.
+     *
+     * @param int $orientation
+     * @return string
+     */
+    private function photo_with_profile(int $orientation): string {
+        $photo = $this->photo(2400, 1200);
+        $icc = "ICC_PROFILE\0\1\1" . str_pad(str_repeat("\0", 16) . 'RGB ', 200, 'Display P3');
+        $segment = "\xff\xe2" . pack('n', strlen($icc) + 2) . $icc;
+        return $this->turned(substr($photo, 0, 2) . $segment . substr($photo, 2), $orientation);
+    }
+
+    /**
+     * Images whose name does not match their content stay readable and keep the format of the content.
+     */
+    public function test_wrong_name(): void {
+        $png = media_optimizer::reencode($this->transparent_png())['data'];
+        $this->assertSame([1920, 960, IMAGETYPE_PNG], array_slice(getimagesizefromstring($png) ?: [], 0, 3));
+        $image = @imagecreatefromstring($png);
+        $this->assertSame(127, imagecolorsforindex($image, imagecolorat($image, 20, 20))['alpha']);
+        $this->assertStringContainsString("iCCPDisplay P3\0", $png);
+
+        $jpeg = media_optimizer::reencode($this->photo_with_profile(6))['data'];
+        $this->assertSame([1200, 2400, IMAGETYPE_JPEG], array_slice(getimagesizefromstring($jpeg) ?: [], 0, 3));
+        $this->assertSame(1200, imagesx(imagecreatefromstring($jpeg)));
+        $this->assertStringContainsString('ICC_PROFILE', $jpeg);
+
+        ob_start();
+        imagegif(imagecreatefromstring($this->photo(2400, 1200)));
+        $gif = media_optimizer::reencode((string)ob_get_clean());
+        $this->assertSame([null, 'other format'], [$gif['data'], $gif['note']]);
+    }
+
+    /**
+     * Version 1.0.5 stored such images in the format of their name. They get their original back, and the next run keeps it.
+     */
+    public function test_repair_wrong_name(): void {
+        global $DB;
+        $fs = get_file_storage();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->getDataGenerator()->create_course()->id]);
+        $record = ['contextid' => \context_module::instance($page->cmid)->id, 'component' => 'mod_page', 'filearea' => 'content',
+            'itemid' => 0, 'filepath' => '/'];
+        foreach (['png.jpg' => $this->transparent_png(), 'photo.png' => $this->photo_with_profile(1)] as $name => $original) {
+            $file = $fs->create_file_from_string(['filename' => $name] + $record, $original);
+            $this->assertSame('optimised', media_optimizer::optimise_file($file)['status']);
+            // What 1.0.5 left behind.
+            ob_start();
+            $name === 'png.jpg' ? imagejpeg(@imagecreatefromstring($original)) : imagepng(imagecreatefromstring($original));
+            $other = $fs->create_file_from_string(['filename' => 'old' . $name] + $record, (string)ob_get_clean());
+            $file->replace_file_with($other);
+            $other->delete();
+            $old = (int)$DB->get_field('tool_turbo_media_log', 'id', ['fileid' => $file->get_id()], MUST_EXIST);
+            $DB->set_field('tool_turbo_media_log', 'contenthashnew', $file->get_contenthash(), ['fileid' => $file->get_id()]);
+
+            $this->assertNull(media_optimizer::repair(0, $old));
+            $file = $fs->get_file_by_id($file->get_id());
+            $this->assertSame(sha1($original), $file->get_contenthash());
+            $this->assertSame('optimised', media_optimizer::optimise_file($file)['status']);
+            $result = $fs->get_file_by_id($file->get_id())->get_content();
+            $this->assertSame(getimagesizefromstring($original)[2], getimagesizefromstring($result)[2] ?? null);
+            // The new result is not touched again.
+            $this->assertNull(media_optimizer::repair(0, $old));
+            $this->assertSame(sha1($result), $fs->get_file_by_id($file->get_id())->get_contenthash());
+        }
+    }
+
+    /**
+     * The repair waits while the server is busy and goes on where it stopped.
+     */
+    public function test_repair_waits(): void {
+        $this->resetAfterTest();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->getDataGenerator()->create_course()->id]);
+        $record = ['contextid' => \context_module::instance($page->cmid)->id, 'component' => 'mod_page', 'filearea' => 'content',
+            'itemid' => 0, 'filepath' => '/', 'filename' => 'Hoersaal.jpg'];
+        $file = get_file_storage()->create_file_from_string($record, $this->turned($this->photo(2500, 1300), 2));
+        media_optimizer::optimise_file($file);
+        $hash = $file->get_contenthash();
+
+        $exam = \tool_turbo\local\engine\exam_shield::schedule('Exam', [], time() - 1, time() + HOURSECS);
+        \tool_turbo\local\engine\exam_shield::arm($exam);
+        $this->expectOutputRegex('/the server is busy/');
+        $task = new \tool_turbo\task\repair_images();
+        $task->execute();
+        $this->assertSame($hash, get_file_storage()->get_file_by_id($file->get_id())->get_contenthash());
+        $waiting = \core\task\manager::get_adhoc_tasks('\\tool_turbo\\task\\repair_images');
+        $this->assertCount(1, $waiting);
+        $this->assertGreaterThan(time() + MINSECS, reset($waiting)->get_next_run_time());
     }
 
     /**

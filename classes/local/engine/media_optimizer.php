@@ -189,7 +189,7 @@ final class media_optimizer {
         }
         try {
             $content = $file->get_content();
-            $encoded = self::reencode($content, $file->get_mimetype());
+            $encoded = self::reencode($content);
             $log->widthold = $encoded['widthold'];
             if ($encoded['data'] === null) {
                 $log->note = $encoded['note'];
@@ -272,6 +272,8 @@ final class media_optimizer {
             'decode failed' => 'medianote_unreadable',
             'animated' => 'medianote_animated',
             'print colours' => 'medianote_cmyk',
+            'other format' => 'medianote_format',
+            'result unreadable' => 'medianote_result',
         ];
         if (isset($reasons[$note])) {
             return get_string($reasons[$note], 'tool_turbo');
@@ -283,13 +285,12 @@ final class media_optimizer {
     }
 
     /**
-     * Resizes and re-encodes an image in its own format.
+     * Resizes and re-encodes an image in its own format. That is the format of its content: a PNG image can be named .jpg.
      *
      * @param string $content
-     * @param string $mimetype image/jpeg or image/png.
      * @return array{data: string|null, note: string, widthold: int, widthnew: int}
      */
-    public static function reencode(string $content, string $mimetype): array {
+    public static function reencode(string $content): array {
         $none = static fn(string $note, int $w = 0) => ['data' => null, 'note' => $note, 'widthold' => $w, 'widthnew' => $w];
         if (!function_exists('imagecreatefromstring')) {
             return $none('gd missing');
@@ -298,7 +299,10 @@ final class media_optimizer {
         if (!$size) {
             return $none('not an image');
         }
-        [$width, $height] = $size;
+        [$width, $height, $type] = $size;
+        if (!in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)) {
+            return $none('other format', $width);
+        }
         if ($width * $height > 40000000) {
             return $none('too large to process safely', $width);
         }
@@ -308,7 +312,7 @@ final class media_optimizer {
         if (self::is_animated($content)) {
             return $none('animated', $width);
         }
-        $orientation = self::orientation($content, $mimetype);
+        $orientation = self::orientation($content);
         if ($orientation === null) {
             return $none('exif extension missing', $width);
         }
@@ -329,21 +333,22 @@ final class media_optimizer {
         $height = imagesy($image);
         $maxwidth = max(640, (int)(get_config('tool_turbo', 'mediamaxwidth') ?: 1920));
         $newwidth = $width;
+        $newheight = $height;
         if ($width > $maxwidth) {
             $newwidth = $maxwidth;
             $newheight = max(1, (int)round($height * $maxwidth / $width));
             $resized = imagecreatetruecolor($newwidth, $newheight);
-            if ($mimetype === 'image/png') {
+            if ($type === IMAGETYPE_PNG) {
                 imagealphablending($resized, false);
                 imagesavealpha($resized, true);
             }
             imagecopyresampled($resized, $image, 0, 0, 0, 0, $newwidth, $newheight, $width, $height);
             $image = $resized;
-        } else if ($mimetype === 'image/png') {
+        } else if ($type === IMAGETYPE_PNG) {
             imagesavealpha($image, true);
         }
         ob_start();
-        if ($mimetype === 'image/png') {
+        if ($type === IMAGETYPE_PNG) {
             imagepng($image, null, 9);
         } else {
             imageinterlace($image, true);
@@ -352,12 +357,15 @@ final class media_optimizer {
         $data = (string)ob_get_clean();
         if ($data !== '') {
             // GD drops the colour profile. Without it, photos of current phones look dull. Both formats allow it at the start.
-            $start = $mimetype === 'image/png' ? 33 : 2;
+            $start = $type === IMAGETYPE_PNG ? 33 : 2;
             $data = substr($data, 0, $start) . self::colour_profile($content) . substr($data, $start);
         }
         // GD images are objects since PHP 8.0 and are freed with the variable; imagedestroy() is deprecated in 8.5.
         unset($image);
-        return ['data' => $data !== '' ? $data : null, 'note' => '', 'widthold' => $size[0], 'widthnew' => $newwidth];
+        if (array_slice(@getimagesizefromstring($data) ?: [], 0, 3) !== [$newwidth, $newheight, $type]) {
+            return $none('result unreadable', $size[0]);
+        }
+        return ['data' => $data, 'note' => '', 'widthold' => $size[0], 'widthnew' => $newwidth];
     }
 
     /**
@@ -375,11 +383,10 @@ final class media_optimizer {
      * How a camera held the image, 1 to 8 as defined by EXIF.
      *
      * @param string $content
-     * @param string $mimetype
      * @return int|null Null when the image has such data and it cannot be read.
      */
-    private static function orientation(string $content, string $mimetype): ?int {
-        if ($mimetype !== 'image/jpeg' || !str_contains(substr($content, 0, 65536), 'Exif')) {
+    private static function orientation(string $content): ?int {
+        if (!str_starts_with($content, "\xff\xd8") || !str_contains(substr($content, 0, 65536), 'Exif')) {
             return 1;
         }
         if (!function_exists('exif_read_data')) {
@@ -430,19 +437,21 @@ final class media_optimizer {
     }
 
     /**
-     * Versions up to 1.0.5 mirrored some photos, kept one frame of animated images and lost colour profiles. This gives such
-     * images their original back and forgets them, so that the optimiser may handle them again.
+     * Versions up to 1.0.5 mirrored some photos, kept one frame of animated images, lost colour profiles and changed the format of
+     * images with a wrong name. This gives such images their original back and forgets them, so that the optimiser may handle
+     * them again. Stops while the server is busy.
      *
      * @param int $afterid Continues after this record.
+     * @param int $untilid The last record of an earlier version.
      * @param int $limit
      * @return int|null The last record looked at, null at the end.
      */
-    public static function repair(int $afterid = 0, int $limit = 200): ?int {
+    public static function repair(int $afterid = 0, int $untilid = PHP_INT_MAX, int $limit = 200): ?int {
         global $DB;
         $rows = $DB->get_records_select(
             'tool_turbo_media_log',
-            "status = 'optimised' AND id > ?",
-            [$afterid],
+            "status = 'optimised' AND id > ? AND id <= ?",
+            [$afterid, $untilid],
             'id',
             'id, fileid, vaultfileid',
             0,
@@ -450,14 +459,19 @@ final class media_optimizer {
         );
         $fs = get_file_storage();
         foreach ($rows as $row) {
+            if (task_governor::should_pause()) {
+                return $afterid;
+            }
+            $afterid = (int)$row->id;
             try {
                 $vault = $fs->get_file_by_id((int)$row->vaultfileid);
                 $content = $vault ? $vault->get_content() : '';
                 $size = @getimagesizefromstring($content);
-                $mirrored = in_array(self::orientation($content, (string)$vault?->get_mimetype()), [2, 4, 5, 7], true);
+                $mirrored = in_array(self::orientation($content), [2, 4, 5, 7], true);
                 // The usual profile sRGB is also what browsers assume without one.
                 $colours = ($size['channels'] ?? 3) === 4 || !preg_match('/^$|sRGB/', self::colour_profile($content));
-                if ($mirrored || $colours || self::is_animated($content)) {
+                $renamed = $size && $size['mime'] !== $vault->get_mimetype();
+                if ($mirrored || $colours || $renamed || self::is_animated($content)) {
                     self::revert((int)$row->id);
                     $DB->delete_records('tool_turbo_media_log', ['id' => $row->id]);
                 }
@@ -466,7 +480,7 @@ final class media_optimizer {
                 mtrace('tool_turbo: image ' . $row->fileid . ' left as it is: ' . $e->getMessage());
             }
         }
-        return count($rows) < $limit ? null : (int)array_key_last($rows);
+        return count($rows) < $limit ? null : $afterid;
     }
 
     /**

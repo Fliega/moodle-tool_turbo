@@ -35,14 +35,20 @@ class repair_images extends \core\task\adhoc_task {
     }
 
     /**
-     * Looks at one batch and queues the next.
+     * Looks at one batch and queues the next, later when the server is busy.
      */
     public function execute() {
         raise_memory_limit(MEMORY_HUGE);
-        $next = \tool_turbo\local\engine\media_optimizer::repair((int)($this->get_custom_data()->afterid ?? 0));
+        $data = $this->get_custom_data();
+        $untilid = (int)($data->untilid ?? PHP_INT_MAX);
+        $next = \tool_turbo\local\engine\media_optimizer::repair((int)($data->afterid ?? 0), $untilid);
         if ($next !== null) {
             $task = new self();
-            $task->set_custom_data(['afterid' => $next]);
+            $task->set_custom_data(['afterid' => $next, 'untilid' => $untilid]);
+            if (\tool_turbo\local\engine\task_governor::should_pause()) {
+                mtrace('tool_turbo: the server is busy, the images wait for ten minutes.');
+                $task->set_next_run_time(time() + 10 * MINSECS);
+            }
             \core\task\manager::queue_adhoc_task($task);
         }
     }

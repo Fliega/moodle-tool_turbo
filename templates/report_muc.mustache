@@ -23,7 +23,7 @@
     @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
     Example context (json):
-    {"profile": "Load-balanced cluster", "changes": [{"definition": "core/string", "tier": "Node-local RAM", "from": "mode default", "to": "apcu"}], "haschanges": true, "unchanged": [], "skipped": [{"definition": "core/coursemodinfo", "reason": "No Redis store"}], "apcu": "apcu", "redis": "-", "storesurl": "#", "actionurl": "#", "sesskey": "x", "canoptimize": true}
+    {"profile": "Load-balanced cluster", "changes": [{"definition": "core/string", "tier": "Node-local RAM", "from": "mode default", "to": "apcu"}], "haschanges": true, "unchanged": [], "skipped": [{"definition": "core/coursemodinfo", "reason": "No Redis store"}], "apcu": "apcu", "redis": "-", "storesurl": "#", "oneserver": true, "topologyurl": "#", "actionurl": "#", "sesskey": "x", "canoptimize": true}
 }}
 <div class="tturbo" data-region="tturbo-root">
     <p>{{#str}}mucintro, tool_turbo, {{profile}}{{/str}}</p>
@@ -41,6 +41,7 @@
             <tbody>{{#changes}}<tr><td><code>{{definition}}</code></td><td>{{tier}}</td><td>{{from}}</td><td><strong>{{to}}</strong></td></tr>{{/changes}}</tbody>
         </table>
         </div>
+        {{#oneserver}}<div class="alert alert-warning">{{#str}}muconeserver, tool_turbo{{/str}} <a href="{{topologyurl}}">{{#str}}muconeserver_check, tool_turbo{{/str}}</a></div>{{/oneserver}}
         {{#canoptimize}}
         <form method="post" action="{{actionurl}}" data-tturbo-confirm="{{#str}}confirmmuc, tool_turbo{{/str}}">
             <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="mucapply"><input type="hidden" name="returnto" value="muc">

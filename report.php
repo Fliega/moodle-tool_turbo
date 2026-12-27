@@ -92,6 +92,8 @@ switch ($tab) {
                 'reason' => get_string($c['reason'], 'tool_turbo')], $plan['skipped']),
             'apcu' => implode(', ', $plan['stores']['apcu']) ?: '-',
             'redis' => implode(', ', $plan['stores']['redis']) ?: '-',
+            'oneserver' => $plan['oneserver'],
+            'topologyurl' => (new moodle_url('/admin/tool/turbo/index.php', ['view' => 'topology']))->out(false),
             'storesurl' => (new moodle_url('/cache/admin.php'))->out(false),
         ];
         $ctx['haschanges'] = !empty($ctx['changes']);

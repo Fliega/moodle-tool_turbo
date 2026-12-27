@@ -30,6 +30,18 @@ In Moodle 5.1 and later, the scripts are in `public/admin/tool/turbo/cli`.
 | `cli/warm_node.php [--stages=theme,js,strings,modinfo]` | Warm this node |
 | `cli/exam_shield.php --enable --courseid=12 --duration=180` | Schedule or arm a window; also `--status` and `--disable --id=N` |
 
+## Cache plan
+
+Shared caches such as roles, course structure and completion must be the same on every web server. On a cluster or with
+containers, the plan therefore leaves out Redis stores on `localhost`, `127.0.0.1` or a socket and says so. The profile is
+detected from the file system of dataroot, the session handler and the database host. Turbo cannot see other web servers. If the
+detected profile is wrong, set it under *Topology* before the plan is applied.
+
+A cache with an explicit mapping to a store of the right kind keeps it, also when it has several stores. When a store was deleted
+after a change, *Undo* uses the remaining ones, or the default store, and names the missing one.
+
+The option *Apply the cache store plan automatically* only concerns `cli/optimize.php`. No scheduled task applies the plan.
+
 ## Settings
 
 The settings are grouped into General, Front end and profiler, Media, Redis, and Maintenance and Exam Shield. Engines that

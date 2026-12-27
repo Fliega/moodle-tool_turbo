@@ -79,15 +79,26 @@ try {
 
         case 'rollback':
             require_capability('tool/turbo:optimize', $context);
-            snapshot_manager::revert(required_param('id', PARAM_INT));
+            $id = required_param('id', PARAM_INT);
+            $missing = snapshot_manager::missing_stores([$id]);
+            snapshot_manager::revert($id);
             $message = get_string('rolledback', 'tool_turbo');
+            if ($missing) {
+                $message .= ' ' . get_string('rolledbackmissing', 'tool_turbo', s(implode(', ', $missing)));
+            }
             break;
 
         case 'rollbackbatch':
             require_capability('tool/turbo:optimize', $context);
             $batchid = required_param('batchid', PARAM_ALPHANUMEXT);
+            $missing = snapshot_manager::missing_stores(
+                $DB->get_fieldset_select('tool_turbo_snapshots', 'id', 'batchid = ?', [$batchid])
+            );
             $count = snapshot_manager::revert_batch($batchid);
             $message = get_string('rolledbackbatch', 'tool_turbo', $count);
+            if ($missing) {
+                $message .= ' ' . get_string('rolledbackmissing', 'tool_turbo', s(implode(', ', $missing)));
+            }
             $left = $DB->count_records('tool_turbo_snapshots', ['batchid' => $batchid, 'reverted' => 0]);
             if ($left) {
                 $message .= ' ' . get_string('rolledbackbatchleft', 'tool_turbo', $left);

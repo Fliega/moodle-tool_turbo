@@ -7,11 +7,20 @@ Images:
 
 - Photos taken with a mirrored camera or turned by the camera could come out in the wrong direction. Animated PNG and WebP images lost their movement, CMYK photos
   their colours, and photos with a colour profile looked pale. All are handled correctly now, or left as they are. After the update, a
-  background task restores the originals of images that were changed wrongly.
+  background task restores the originals of images that were changed wrongly. It waits while the server is busy or an exam window is active.
+- An image whose name does not match its content, such as a PNG file named `photo.jpg`, was stored in the format of its name and lost its
+  transparency. It keeps its own format now. A result that cannot be read is never stored.
 
 Cache stores and undo:
 
 - *Apply plan* never changed anything, because no store was accepted as suitable. It works now.
+- On a cluster, the plan no longer uses a Redis on localhost or a socket. Each web server would have had its own version of roles and
+  hidden activities. For a single server, the page asks to check the topology before such a plan is applied. A remote database together with
+  dataroot on a network file system is recognised as a cluster also with sessions in the database.
+- A cache that already has a store of the right kind keeps its stores. The plan replaced such mappings.
+- The setting *Apply the cache store plan automatically* said that the maintenance task applies the plan. Only `cli/optimize.php` does.
+- An undo works when the previous store was deleted, and the message names it. A change stays on record when emptying the cache failed.
+- The Redis guard no longer moves caches back to a Redis that does not answer, and the calm hour starts again when memory use rises in between.
 - Undoing the changes of one run stopped at the first change that could not be undone. The others are undone now, and the page says how many are left.
 - Changes to a cache, store or task that no longer exists count as undone, and no longer keep other tasks paused.
 - Uninstalling also deletes the preference *Profile my requests* of the users.
@@ -26,7 +35,7 @@ Measurements:
 Tasks and command line:
 
 - Exam Shield: with *Enable Turbo* switched off, scheduled windows no longer start. A window that is active still ends.
-- After a failed warm-up, the next attempt waits an hour instead of two minutes. The warm-up no longer builds the theme again when it is there.
+- After a failed warm-up, the next attempt waits an hour instead of two minutes, on each server that runs cron. The warm-up no longer builds the theme again when it is there.
 - Old temporary folders are deleted although some of them cannot be read.
 - Names such as "p<0.05" of exam windows and courses are shown in full.
 - Unknown engines, stages, courses and window numbers are refused with exit code 1. Before, the scripts did nothing and reported success.
