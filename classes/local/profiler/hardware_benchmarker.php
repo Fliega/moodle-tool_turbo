@@ -53,7 +53,7 @@ final class hardware_benchmarker {
             'datarootscore' => self::disk_ops($CFG->dataroot . '/temp'),
             'dblatencyus' => self::db_latency(),
             'redislatencyus' => self::redis_latency(),
-            'opcachehitrate' => system_info::opcache()['hitrate'],
+            'opcachehitrate' => system_info::web_runtime()['opcache']['hitrate'] ?? 0.0,
             'cpuscore' => self::cpu_score(),
         ];
     }

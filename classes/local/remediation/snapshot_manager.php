@@ -116,7 +116,10 @@ final class snapshot_manager {
         if ($newer) {
             throw new \moodle_exception('errorrevertorder', 'tool_turbo', '', s($snap->target));
         }
-        self::write_state($snap->actiontype, $snap->target, json_decode($snap->previousstate, true));
+        // Nothing is left to undo when the cache, store or task went away with its plugin.
+        if (!self::is_gone($snap->actiontype, $snap->target)) {
+            self::write_state($snap->actiontype, $snap->target, json_decode($snap->previousstate, true));
+        }
         $DB->update_record('tool_turbo_snapshots', (object)['id' => $snap->id, 'reverted' => 1, 'timereverted' => time()]);
         \tool_turbo\event\change_reverted::fire((int)$snap->id, ['actiontype' => $snap->actiontype, 'target' => $snap->target]);
     }
@@ -131,10 +134,30 @@ final class snapshot_manager {
         global $DB;
         $count = 0;
         foreach ($DB->get_records('tool_turbo_snapshots', ['batchid' => $batchid, 'reverted' => 0], 'id DESC') as $snap) {
-            self::revert((int)$snap->id);
-            $count++;
+            try {
+                self::revert((int)$snap->id);
+                $count++;
+            } catch (\Throwable $e) {
+                // One change that cannot be undone must not keep the others.
+                debugging('tool_turbo: revert of snapshot ' . $snap->id . ' failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
         }
         return $count;
+    }
+
+    /**
+     * Whether the thing that was changed no longer exists.
+     *
+     * @param string $type
+     * @param string $target
+     * @return bool
+     */
+    private static function is_gone(string $type, string $target): bool {
+        return match ($type) {
+            'muc_mapping' => !isset(\core_cache\config::instance()->get_definitions()[$target]),
+            'store_config', 'task_state' => self::read_state($type, $target) === null,
+            default => false,
+        };
     }
 
     /**
@@ -194,13 +217,17 @@ final class snapshot_manager {
      * @throws \moodle_exception
      */
     public static function write_state(string $type, string $target, $state): void {
+        global $DB;
         switch ($type) {
             case 'muc_mapping':
                 $writer = \core_cache\config_writer::instance();
                 $writer->set_definition_mappings($target, array_values((array)$state));
                 [$component, $area] = explode('/', $target, 2);
                 // Purge so no stale entry survives in the store the definition moved away from.
-                \core_cache\helper::purge_by_definition($component, $area);
+                // The cache of the table structure can only be opened with the kind of database.
+                $needed = \core_cache\config::instance()->get_definitions()[$target]['requireidentifiers'] ?? [];
+                $identifiers = array_intersect_key(['dbfamily' => $DB->get_dbfamily()], array_flip($needed));
+                \core_cache\helper::purge_by_definition($component, $area, $identifiers);
                 return;
             case 'store_config':
                 if (!is_array($state)) {

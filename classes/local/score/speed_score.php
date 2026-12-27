@@ -45,7 +45,7 @@ final class speed_score {
      * Calculates the score.
      *
      * @param array $raw Benchmark measurements (see hardware_benchmarker::run()).
-     * @param array|null $facts Optional overrides for tests: opcache, apcu, profile, mucpending, missingindexes,
+     * @param array|null $facts Optional overrides for tests: opcache (null: unknown), apcu, profile, mucpending, missingindexes,
      *     cachejs, themedesigner, lazy, mediacandidates, mediadone, ini.
      * @return array{total: int, categories: array, advice: array, ttfbavgms: int}
      */
@@ -57,7 +57,9 @@ final class speed_score {
         // Caching.
         $points = 0;
         $op = $f['opcache'];
-        if ($op['enabled']) {
+        if ($op === null) {
+            $advice[] = self::advice('runtime', 'advice_webunknown', 'warning', 'blueprint');
+        } else if ($op['enabled']) {
             $points += 12;
             $points += $op['hitrate'] >= 95 ? 6 : ($op['hitrate'] >= 85 ? 3 : 0);
             if ($op['hitrate'] < 95) {
@@ -69,7 +71,7 @@ final class speed_score {
         $needsmemcache = $f['profile'] !== topology_detector::SHARED_LOW;
         if (!$needsmemcache || $f['apcu'] || $f['redis']) {
             $points += 7;
-        } else {
+        } else if ($op !== null) {
             $advice[] = self::advice('caching', 'advice_nomemcache', 'warning', 'blueprint');
         }
         if ($f['mucpending'] === 0) {
@@ -82,24 +84,25 @@ final class speed_score {
         // Runtime.
         $points = 0;
         $ini = $f['ini'];
-        if ($op['enabled'] && $op['maxfiles'] >= 20000 && $op['memorymb'] >= 192) {
+        $enabled = !empty($op['enabled']);
+        if ($enabled && $op['maxfiles'] >= 20000 && $op['memorymb'] >= 192) {
             $points += 6;
-        } else if ($op['enabled']) {
+        } else if ($enabled) {
             $advice[] = self::advice('runtime', 'advice_opcachesize', 'warning', 'blueprint');
         }
-        if ($op['enabled'] && !$op['validate']) {
+        if ($enabled && !$op['validate']) {
             $points += 4;
-        } else if ($op['enabled']) {
+        } else if ($enabled) {
             $advice[] = self::advice('runtime', 'advice_validatetimestamps', 'info', 'blueprint');
         }
         if ($ini['realpath'] >= 4 * 1048576) {
             $points += 4;
-        } else {
+        } else if ($op !== null) {
             $advice[] = self::advice('runtime', 'advice_realpath', 'info', 'blueprint');
         }
         if ($ini['maxinputvars'] >= 5000) {
             $points += 6;
-        } else {
+        } else if ($op !== null) {
             $advice[] = self::advice('runtime', 'advice_maxinputvars', 'error', 'blueprint');
         }
         $cat['runtime'] = min(self::WEIGHTS['runtime'], $points);
@@ -170,9 +173,10 @@ final class speed_score {
     public static function facts(): array {
         global $CFG, $DB;
         $dbfinding = \tool_turbo\local\findings::latest('database');
+        $web = system_info::web_runtime();
         return [
-            'opcache' => system_info::opcache(),
-            'apcu' => system_info::apcu()['enabled'],
+            'opcache' => $web['opcache'] ?? null,
+            'apcu' => !empty($web['apcu']),
             'redis' => (bool)\tool_turbo\local\profiler\cache_inventory::redis_endpoints(),
             'profile' => topology_detector::active_profile(),
             'mucpending' => count(\tool_turbo\local\engine\muc_optimizer::plan()['changes']),
@@ -183,8 +187,8 @@ final class speed_score {
             'mediacandidates' => \tool_turbo\local\engine\media_optimizer::count_candidates(),
             'mediadone' => $DB->count_records('tool_turbo_media_log', ['status' => 'optimised']),
             'ini' => [
-                'realpath' => system_info::ini_bytes(ini_get('realpath_cache_size')),
-                'maxinputvars' => (int)ini_get('max_input_vars'),
+                'realpath' => (int)($web['realpath'] ?? 0),
+                'maxinputvars' => (int)($web['maxinputvars'] ?? 0),
             ],
         ];
     }

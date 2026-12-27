@@ -29,6 +29,7 @@ use tool_turbo\local\engine\cache_warmer;
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \tool_turbo\local\engine\cache_warmer
+ * @covers     \tool_turbo\task\cold_cache_watch
  */
 final class cache_warmer_test extends \advanced_testcase {
     /**
@@ -49,5 +50,47 @@ final class cache_warmer_test extends \advanced_testcase {
         }
         // Moodle reports each blocked address as a debugging message.
         $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * A second warm-up keeps the stylesheet and its address, so browsers do not load it again.
+     */
+    public function test_stylesheet_is_built_once(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $CFG->themedesignermode = false;
+        cache_warmer::warm_themes();
+        $revision = theme_get_sub_revision_for_theme('boost');
+        cache_warmer::warm_themes();
+        $this->assertSame($revision, theme_get_sub_revision_for_theme('boost'));
+        // After a purge it is missing, and is built.
+        remove_dir($CFG->localcachedir . '/theme', true);
+        cache_warmer::warm_themes();
+        $this->assertNotSame($revision, theme_get_sub_revision_for_theme('boost'));
+    }
+
+    /**
+     * A warm-up that failed is not repeated every two minutes, but after an hour or for a new revision.
+     */
+    public function test_failed_warm_up_waits(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $CFG->themerev = 5;
+        $CFG->jsrev = 5;
+        $queued = function (): int {
+            global $DB;
+            $DB->delete_records('task_adhoc');
+            (new \tool_turbo\task\cold_cache_watch())->execute();
+            return $DB->count_records('task_adhoc');
+        };
+        $this->expectOutputRegex('/an hour later/');
+        $this->assertSame(1, $queued());
+        $this->assertFalse(cache_warmer::warm(['js'], 'http://127.0.0.1:1')['ready']);
+        $this->assertSame(0, $queued());
+        $DB->set_field('tool_turbo_findings', 'timecreated', time() - 2 * HOURSECS, []);
+        $this->assertSame(1, $queued());
+        cache_warmer::warm(['js'], 'http://127.0.0.1:1');
+        $CFG->themerev = 6;
+        $this->assertSame(1, $queued());
     }
 }

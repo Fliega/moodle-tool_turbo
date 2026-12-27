@@ -80,13 +80,13 @@ foreach ($rows as $w) {
     $courses = [];
     foreach (array_filter(explode(',', (string)$w->courseids)) as $cid) {
         if (isset($shortnames[$cid])) {
-            $courses[] = format_string($shortnames[$cid]->shortname);
+            $courses[] = format_string($shortnames[$cid]->shortname, true, ['escape' => false]);
         }
     }
     $headroom = json_decode((string)$w->headroom, true) ?: [];
     $windows[] = [
         'id' => $w->id,
-        'name' => format_string($w->name),
+        'name' => $w->name,
         'courses' => implode(', ', $courses) ?: '-',
         'start' => userdate($w->timestart, $fmt),
         'end' => userdate($w->timeend, $fmt),
@@ -100,9 +100,13 @@ foreach ($rows as $w) {
 $headroom = exam_shield::headroom();
 
 $PAGE->requires->js_call_amd('tool_turbo/dashboard', 'init', ['[data-region="tturbo-root"]']);
+\tool_turbo\local\profiler\system_info::remember_runtime();
 \tool_turbo\event\report_viewed::fire(null, ['tab' => 'examshield']);
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('examshield', 'tool_turbo'));
+if (!get_config('tool_turbo', 'enabled')) {
+    echo $OUTPUT->notification(get_string('shieldoff', 'tool_turbo'), \core\output\notification::NOTIFY_WARNING);
+}
 echo $OUTPUT->render_from_template('tool_turbo/examshield', [
     'windows' => $windows,
     'haswindows' => !empty($windows),

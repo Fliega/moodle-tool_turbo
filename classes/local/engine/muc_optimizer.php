@@ -191,7 +191,7 @@ final class muc_optimizer {
     }
 
     /**
-     * Whether a store can hold a definition (mode, requirements, locking).
+     * Whether a store can hold a definition (mode and requirements) and answers at the moment.
      *
      * @param string $id
      * @param array $definitionarray
@@ -201,8 +201,18 @@ final class muc_optimizer {
     public static function store_suitable(string $id, array $definitionarray, string $storename): bool {
         try {
             $definition = \core_cache\definition::load($id, $definitionarray);
-            $suitable = \core_cache\helper::get_stores_suitable_for_definition($definition);
-            return array_key_exists($storename, $suitable);
+            $possible = \core_cache\config::instance()
+                ->get_stores($definition->get_mode(), $definition->get_requirements_bin());
+            if (!isset($possible[$storename])) {
+                return false;
+            }
+            if (CLI_SCRIPT && $possible[$storename]['plugin'] === 'apcu') {
+                // The command line usually has no APCu. That says nothing about the web server.
+                return true;
+            }
+            // A cache on a server that does not answer would be off, so such a store is not used.
+            return (bool)\core_cache\factory::instance()
+                ->create_store_from_config($storename, $possible[$storename], $definition);
         } catch (\Throwable $e) {
             return false;
         }

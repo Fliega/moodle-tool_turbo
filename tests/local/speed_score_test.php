@@ -17,6 +17,7 @@
 namespace tool_turbo\local;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use tool_turbo\local\profiler\system_info;
 use tool_turbo\local\profiler\topology_detector;
 use tool_turbo\local\score\speed_score;
 
@@ -30,6 +31,8 @@ use tool_turbo\local\score\speed_score;
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \tool_turbo\local\score\speed_score
+ * @covers     \tool_turbo\local\profiler\system_info
+ * @covers     \tool_turbo\output\dashboard
  */
 final class speed_score_test extends \advanced_testcase {
     /**
@@ -95,5 +98,41 @@ final class speed_score_test extends \advanced_testcase {
         $this->assertSame(100, speed_score::calculate(['dblatencyus' => 180], $facts)['total']);
         $facts['profile'] = topology_detector::CLUSTER_LB;
         $this->assertSame(93, speed_score::calculate(['dblatencyus' => 180], $facts)['total']);
+    }
+
+    /**
+     * Cron judges the PHP settings of the web server, not its own, and says so when it does not know them.
+     */
+    public function test_settings_of_the_web_server(): void {
+        $this->resetAfterTest();
+        $this->assertNull(system_info::web_runtime(true));
+        $score = speed_score::calculate(['dblatencyus' => 180], ['opcache' => null, 'apcu' => false, 'redis' => false,
+            'ini' => ['realpath' => 0, 'maxinputvars' => 0]] + $this->good_facts());
+        $this->assertSame(['advice_webunknown'], array_column($score['advice'], 'string'));
+        $this->assertTrue(get_string_manager()->string_exists('advice_webunknown', 'tool_turbo'));
+
+        findings::store('runtime', ['opcache' => ['enabled' => true, 'hitrate' => 99.2, 'maxfiles' => 32531, 'memorymb' => 256,
+            'freemb' => 200, 'validate' => false], 'apcu' => true, 'realpath' => 4194304, 'maxinputvars' => 5000]);
+        $facts = speed_score::facts();
+        $this->assertSame([true, true, 5000], [$facts['opcache']['enabled'], $facts['apcu'], $facts['ini']['maxinputvars']]);
+        system_info::remember_runtime();
+        $this->assertTrue(system_info::web_runtime(true)['opcache']['enabled']);
+        $checks = array_column(\tool_turbo\local\engine\exam_shield::headroom()['checks'], null, 'name');
+        $this->assertSame([true, '200 MB'], [$checks['headroom_opcache']['ok'], $checks['headroom_opcache']['value']]);
+    }
+
+    /**
+     * A Redis server that does not answer is shown as lost, not as 0 % used.
+     */
+    public function test_lost_redis_on_the_command_center(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $PAGE->set_url('/admin/tool/turbo/index.php');
+        findings::store('redis', ['status' => [['label' => 'exams', 'reachable' => false, 'usedpercent' => 0]]]);
+        $data = (new \tool_turbo\output\dashboard())->export_for_template($PAGE->get_renderer('core'));
+        $engine = array_column($data['engines'], null, 'key')['redis'];
+        $this->assertTrue($engine['isbad']);
+        $this->assertSame('exams: unreachable', $engine['statetext']);
     }
 }

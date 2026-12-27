@@ -1,6 +1,38 @@
 <!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.6 (2026-12-26)
+
+Images:
+
+- Photos taken with a mirrored camera or turned by the camera could come out in the wrong direction. Animated PNG and WebP images lost their movement, CMYK photos
+  their colours, and photos with a colour profile looked pale. All are handled correctly now, or left as they are. After the update, a
+  background task restores the originals of images that were changed wrongly.
+
+Cache stores and undo:
+
+- *Apply plan* never changed anything, because no store was accepted as suitable. It works now.
+- Undoing the changes of one run stopped at the first change that could not be undone. The others are undone now, and the page says how many are left.
+- Changes to a cache, store or task that no longer exists count as undone, and no longer keep other tasks paused.
+- Uninstalling also deletes the preference *Profile my requests* of the users.
+
+Measurements:
+
+- The speed score and the capacity check of Exam Shield judged the PHP settings of cron instead of those of the web server, and recommended to
+  switch on OPcache although it was on. They use what the pages of Turbo saw last.
+- A Redis server that does not answer held up pages and tasks for a long time. It is given up after a second and shown as a fault.
+- In a container, the free memory is never higher than the memory limit.
+
+Tasks and command line:
+
+- Exam Shield: with *Enable Turbo* switched off, scheduled windows no longer start. A window that is active still ends.
+- After a failed warm-up, the next attempt waits an hour instead of two minutes. The warm-up no longer builds the theme again when it is there.
+- Old temporary folders are deleted although some of them cannot be read.
+- Names such as "p<0.05" of exam windows and courses are shown in full.
+- Unknown engines, stages, courses and window numbers are refused with exit code 1. Before, the scripts did nothing and reported success.
+  `optimize.php --dry-run --profile=...` no longer changes the stored topology.
+- The Command Center notices the end of a job also when its tab was in the background.
+
 ## 1.0.5 (2026-12-26)
 
 - All labels of the database report, the traffic map and the list of images come from the language file and can be translated.

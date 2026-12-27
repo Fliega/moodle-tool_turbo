@@ -53,6 +53,7 @@ try {
         case 'benchmark':
         case 'audit':
             require_capability('tool/turbo:benchmark', $context);
+            \tool_turbo\local\profiler\system_info::remember_runtime(0);
             $task = new \tool_turbo\task\run_benchmark();
             $task->set_custom_data(['engines' => $action === 'benchmark'
                 ? ['benchmark'] : ['benchmark', 'sessions', 'database', 'bloat', 'redis']]);
@@ -84,8 +85,14 @@ try {
 
         case 'rollbackbatch':
             require_capability('tool/turbo:optimize', $context);
-            $count = snapshot_manager::revert_batch(required_param('batchid', PARAM_ALPHANUMEXT));
+            $batchid = required_param('batchid', PARAM_ALPHANUMEXT);
+            $count = snapshot_manager::revert_batch($batchid);
             $message = get_string('rolledbackbatch', 'tool_turbo', $count);
+            $left = $DB->count_records('tool_turbo_snapshots', ['batchid' => $batchid, 'reverted' => 0]);
+            if ($left) {
+                $message .= ' ' . get_string('rolledbackbatchleft', 'tool_turbo', $left);
+                $type = notification::NOTIFY_WARNING;
+            }
             break;
 
         case 'mediarevert':

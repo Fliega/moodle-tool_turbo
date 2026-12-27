@@ -270,6 +270,8 @@ final class media_optimizer {
             'too large to process safely' => 'medianote_toolarge',
             'exif extension missing' => 'medianote_noexif',
             'decode failed' => 'medianote_unreadable',
+            'animated' => 'medianote_animated',
+            'print colours' => 'medianote_cmyk',
         ];
         if (isset($reasons[$note])) {
             return get_string($reasons[$note], 'tool_turbo');
@@ -300,24 +302,29 @@ final class media_optimizer {
         if ($width * $height > 40000000) {
             return $none('too large to process safely', $width);
         }
-        $orientation = 1;
-        if ($mimetype === 'image/jpeg' && str_contains(substr($content, 0, 65536), 'Exif')) {
-            if (!function_exists('exif_read_data')) {
-                return $none('exif extension missing', $width);
-            }
-            $exif = @exif_read_data('data://image/jpeg;base64,' . base64_encode($content));
-            $orientation = (int)($exif['Orientation'] ?? 1);
+        if (($size['channels'] ?? 3) === 4) {
+            return $none('print colours', $width);
+        }
+        if (self::is_animated($content)) {
+            return $none('animated', $width);
+        }
+        $orientation = self::orientation($content, $mimetype);
+        if ($orientation === null) {
+            return $none('exif extension missing', $width);
         }
         $image = @imagecreatefromstring($content);
         if (!$image) {
             return $none('decode failed', $width);
         }
         $image = match ($orientation) {
-            3 => imagerotate($image, 180, 0),
-            6 => imagerotate($image, -90, 0),
-            8 => imagerotate($image, 90, 0),
+            3, 4 => imagerotate($image, 180, 0),
+            5, 6 => imagerotate($image, -90, 0),
+            7, 8 => imagerotate($image, 90, 0),
             default => $image,
         };
+        if (in_array($orientation, [2, 4, 5, 7], true)) {
+            imageflip($image, IMG_FLIP_HORIZONTAL);
+        }
         $width = imagesx($image);
         $height = imagesy($image);
         $maxwidth = max(640, (int)(get_config('tool_turbo', 'mediamaxwidth') ?: 1920));
@@ -343,9 +350,123 @@ final class media_optimizer {
             imagejpeg($image, null, max(50, min(95, (int)(get_config('tool_turbo', 'mediaquality') ?: 82))));
         }
         $data = (string)ob_get_clean();
+        if ($data !== '') {
+            // GD drops the colour profile. Without it, photos of current phones look dull. Both formats allow it at the start.
+            $start = $mimetype === 'image/png' ? 33 : 2;
+            $data = substr($data, 0, $start) . self::colour_profile($content) . substr($data, $start);
+        }
         // GD images are objects since PHP 8.0 and are freed with the variable; imagedestroy() is deprecated in 8.5.
         unset($image);
         return ['data' => $data !== '' ? $data : null, 'note' => '', 'widthold' => $size[0], 'widthnew' => $newwidth];
+    }
+
+    /**
+     * Whether a PNG image has more than one frame. GD keeps only the first.
+     *
+     * @param string $content
+     * @return bool
+     */
+    private static function is_animated(string $content): bool {
+        $data = strpos($content, 'IDAT');
+        return $data !== false && str_starts_with($content, "\x89PNG") && str_contains(substr($content, 0, $data), 'acTL');
+    }
+
+    /**
+     * How a camera held the image, 1 to 8 as defined by EXIF.
+     *
+     * @param string $content
+     * @param string $mimetype
+     * @return int|null Null when the image has such data and it cannot be read.
+     */
+    private static function orientation(string $content, string $mimetype): ?int {
+        if ($mimetype !== 'image/jpeg' || !str_contains(substr($content, 0, 65536), 'Exif')) {
+            return 1;
+        }
+        if (!function_exists('exif_read_data')) {
+            return null;
+        }
+        $exif = @exif_read_data('data://image/jpeg;base64,' . base64_encode($content));
+        return (int)($exif['Orientation'] ?? 1);
+    }
+
+    /**
+     * The RGB colour profile of an image as it is stored in the file. Profiles for grey or print colours do not fit the result.
+     *
+     * @param string $content
+     * @return string Empty without a profile.
+     */
+    private static function colour_profile(string $content): string {
+        $found = '';
+        if (str_starts_with($content, "\x89PNG")) {
+            for ($pos = 8; $pos + 12 <= strlen($content); $pos += 12 + $length) {
+                $length = unpack('N', $content, $pos)[1];
+                $type = substr($content, $pos + 4, 4);
+                if ($type === 'iCCP') {
+                    $chunk = substr($content, $pos + 8, $length);
+                    $icc = @gzuncompress(substr($chunk, (int)strpos($chunk, "\0") + 2));
+                    return $icc !== false && substr($icc, 16, 4) === 'RGB ' ? substr($content, $pos, 12 + $length) : '';
+                }
+                if ($type === 'IDAT') {
+                    break;
+                }
+            }
+            return $found;
+        }
+        // A long profile is spread over several segments. The first one has the header with the kind of colours.
+        $length = 0;
+        for ($pos = 2; $pos + 4 <= strlen($content); $pos += $length) {
+            if ($content[$pos] !== "\xff" || $content[$pos + 1] === "\xda") {
+                break;
+            }
+            $length = 2 + unpack('n', $content, $pos + 2)[1];
+            if ($content[$pos + 1] === "\xe2" && substr($content, $pos + 4, 12) === "ICC_PROFILE\0") {
+                if ($found === '' && substr($content, $pos + 34, 4) !== 'RGB ') {
+                    return '';
+                }
+                $found .= substr($content, $pos, $length);
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * Versions up to 1.0.5 mirrored some photos, kept one frame of animated images and lost colour profiles. This gives such
+     * images their original back and forgets them, so that the optimiser may handle them again.
+     *
+     * @param int $afterid Continues after this record.
+     * @param int $limit
+     * @return int|null The last record looked at, null at the end.
+     */
+    public static function repair(int $afterid = 0, int $limit = 200): ?int {
+        global $DB;
+        $rows = $DB->get_records_select(
+            'tool_turbo_media_log',
+            "status = 'optimised' AND id > ?",
+            [$afterid],
+            'id',
+            'id, fileid, vaultfileid',
+            0,
+            $limit
+        );
+        $fs = get_file_storage();
+        foreach ($rows as $row) {
+            try {
+                $vault = $fs->get_file_by_id((int)$row->vaultfileid);
+                $content = $vault ? $vault->get_content() : '';
+                $size = @getimagesizefromstring($content);
+                $mirrored = in_array(self::orientation($content, (string)$vault?->get_mimetype()), [2, 4, 5, 7], true);
+                // The usual profile sRGB is also what browsers assume without one.
+                $colours = ($size['channels'] ?? 3) === 4 || !preg_match('/^$|sRGB/', self::colour_profile($content));
+                if ($mirrored || $colours || self::is_animated($content)) {
+                    self::revert((int)$row->id);
+                    $DB->delete_records('tool_turbo_media_log', ['id' => $row->id]);
+                }
+            } catch (\Throwable $e) {
+                // For example an image that a teacher has replaced since then: it stays as it is.
+                mtrace('tool_turbo: image ' . $row->fileid . ' left as it is: ' . $e->getMessage());
+            }
+        }
+        return count($rows) < $limit ? null : (int)array_key_last($rows);
     }
 
     /**

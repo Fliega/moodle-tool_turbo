@@ -79,6 +79,11 @@ const pollQueue = (root) => {
     }
     let polls = 0;
     const tick = async() => {
+        if (document.hidden) {
+            // Nobody is looking: ask again later, without a request.
+            window.setTimeout(tick, POLL);
+            return;
+        }
         polls++;
         try {
             const [status] = await Promise.all(Ajax.call([{methodname: 'tool_turbo_get_status', args: {}}]));
@@ -96,7 +101,7 @@ const pollQueue = (root) => {
             Notification.exception(err);
             return;
         }
-        if (polls < MAXPOLLS && !document.hidden) {
+        if (polls < MAXPOLLS) {
             window.setTimeout(tick, POLL);
         }
     };

@@ -79,7 +79,8 @@ final class cache_warmer {
         if ($ready && array_intersect(['theme', 'js'], $stages)) {
             self::write_marker();
         }
-        $result = ['stages' => $report, 'ready' => $ready, 'seconds' => round(microtime(true) - $start, 2)];
+        $result = ['key' => self::revision_key(), 'stages' => $report, 'ready' => $ready,
+            'seconds' => round(microtime(true) - $start, 2)];
         \tool_turbo\local\findings::store('warm', $result);
         \tool_turbo\event\caches_warmed::fire(null, ['stages' => implode(',', array_keys($report)), 'ready' => $ready,
             'seconds' => $result['seconds']]);
@@ -100,11 +101,21 @@ final class cache_warmer {
         )));
         $configs = [];
         foreach ($names as $name) {
-            if (\core_component::get_component_directory('theme_' . $name)) {
+            if (!\core_component::get_component_directory('theme_' . $name)) {
+                continue;
+            }
+            // Every build changes the address of the stylesheet, and all browsers load it again. So only what is missing.
+            $sub = theme_get_sub_revision_for_theme($name);
+            $missing = array_filter(['ltr', 'rtl'], static fn($direction) => !is_readable(
+                theme_get_css_filename($name, theme_get_revision(), $sub, $direction)
+            ));
+            if ($missing) {
                 $configs[] = \theme_config::load($name);
             }
         }
-        theme_build_css_for_themes($configs, ['ltr', 'rtl'], true);
+        if ($configs) {
+            theme_build_css_for_themes($configs, ['ltr', 'rtl'], true);
+        }
         return implode(', ', $names);
     }
 

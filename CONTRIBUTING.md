@@ -33,6 +33,9 @@ vendor/bin/phpunit --testsuite tool_turbo_testsuite
 php admin/tool/behat/cli/run.php --tags=@tool_turbo
 ```
 
+The [test plan](docs/TEST_PLAN.md) has the cases for a check by hand, a script that creates the test data, and the real test. Add a case
+for every fault you repair.
+
 ## License
 
 Contributions are accepted under the GNU General Public License v3 or later, the license of this project.

@@ -93,7 +93,7 @@ final class exam_shield {
         }
         $now = time();
         $id = (int)$DB->insert_record('tool_turbo_exam_windows', (object)[
-            'name' => clean_param(\core_text::substr($name, 0, 255), PARAM_TEXT),
+            'name' => \core_text::substr(clean_param($name, PARAM_RAW_TRIMMED), 0, 255),
             'courseids' => implode(',', $courseids),
             'timestart' => $timestart,
             'timeend' => $timeend,
@@ -266,13 +266,13 @@ final class exam_shield {
                 debugging('tool_turbo: could not disarm window ' . $w->id . ': ' . $e->getMessage());
             }
         }
-        foreach (
-            $DB->get_records_select(
-                'tool_turbo_exam_windows',
-                "status = 'scheduled' AND timestart <= ? AND timeend > ?",
-                [$now, $now]
-            ) as $w
-        ) {
+        // An active window always ends, but with Turbo switched off no other one starts.
+        $due = !get_config('tool_turbo', 'enabled') ? [] : $DB->get_records_select(
+            'tool_turbo_exam_windows',
+            "status = 'scheduled' AND timestart <= ? AND timeend > ?",
+            [$now, $now]
+        );
+        foreach ($due as $w) {
             try {
                 self::arm((int)$w->id);
                 $armed++;
@@ -294,11 +294,11 @@ final class exam_shield {
         $checks = [];
         $warnings = [];
 
-        $op = \tool_turbo\local\profiler\system_info::opcache();
-        if ($op['enabled']) {
+        $op = \tool_turbo\local\profiler\system_info::web_runtime()['opcache'] ?? null;
+        if ($op && $op['enabled']) {
             $ok = $op['memorymb'] === 0 || $op['freemb'] >= max(16, $op['memorymb'] * 0.1);
             $checks[] = ['name' => 'headroom_opcache', 'value' => $op['freemb'] . ' MB', 'ok' => $ok];
-        } else {
+        } else if ($op) {
             $checks[] = ['name' => 'headroom_opcache', 'value' => '-', 'ok' => false];
         }
 

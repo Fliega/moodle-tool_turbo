@@ -46,7 +46,13 @@ final class exam_shield_test extends \advanced_testcase {
         $this->assertSame((string)$course->id, $DB->get_field('tool_turbo_exam_windows', 'courseids', ['id' => $id]));
         $this->assertFalse(exam_shield::is_active());
 
+        // With Turbo switched off no window starts, but an active one ends.
+        set_config('enabled', 0, 'tool_turbo');
+        $this->assertSame(['armed' => 0, 'disarmed' => 0], exam_shield::tick());
+        set_config('enabled', 1, 'tool_turbo');
+
         $this->assertSame(['armed' => 1, 'disarmed' => 0], exam_shield::tick());
+        set_config('enabled', 0, 'tool_turbo');
         $this->assertTrue(exam_shield::is_active());
         $this->assertTrue(\core\task\manager::get_scheduled_task($backup)->get_disabled());
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks('\tool_turbo\task\exam_prewarm'));
@@ -138,7 +144,6 @@ final class exam_shield_test extends \advanced_testcase {
         $DB->insert_record('tool_turbo_snapshots', $snapshot);
 
         $this->end_window($id);
-        $this->assertDebuggingCalled();
         $this->assertFalse($this->backup_paused());
         $this->assertSame('finished', $DB->get_field('tool_turbo_exam_windows', 'status', ['id' => $id]));
     }
@@ -195,5 +200,34 @@ final class exam_shield_test extends \advanced_testcase {
         $this->assertCount(50, explode(',', $DB->get_field('tool_turbo_exam_windows', 'courseids', ['id' => $id])));
         $this->expectExceptionMessage(get_string('errorwindowcourses', 'tool_turbo'));
         exam_shield::schedule('Klausur', $ids, time() + 60, time() + 3600);
+    }
+
+    /**
+     * A role that may only plan exams finds the page, although it has no access to the Command Center.
+     */
+    public function test_page_with_the_exam_capability_alone(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('tool/turbo:examshield', CAP_ALLOW, $roleid, SYSCONTEXTID);
+        role_assign($roleid, $user->id, SYSCONTEXTID);
+        $this->setUser($user);
+        $this->assertTrue(admin_get_root(true, false)->locate('tool_turbo_examshield')->check_access());
+        $this->assertFalse(admin_get_root()->locate('tool_turbo_dashboard')->check_access());
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertNull(admin_get_root(true, false)->locate('tool_turbo_examshield'));
+    }
+
+    /**
+     * Names keep signs that look like HTML.
+     */
+    public function test_name_is_kept(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $id = exam_shield::schedule(' Maths & "Stats": p<0.05 ', [], time() + HOURSECS, time() + 2 * HOURSECS);
+        $this->assertSame('Maths & "Stats": p<0.05', $DB->get_field('tool_turbo_exam_windows', 'name', ['id' => $id]));
     }
 }

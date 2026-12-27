@@ -107,6 +107,11 @@ class dashboard implements \renderable, \templatable {
             $redistext = get_string('redis_summary', 'tool_turbo', (object)['count' => count($redis['status']),
                 'used' => $worst]);
             $redisstate = $worst >= 85 ? 'bad' : ($worst >= 70 ? 'warn' : 'good');
+            $lost = array_column(array_filter($redis['status'], static fn($r) => !$r['reachable']), 'label');
+            if ($lost) {
+                $redistext = implode(', ', $lost) . ': ' . get_string('unreachable', 'tool_turbo');
+                $redisstate = 'bad';
+            }
         }
 
         $spark = self::sparkline(array_reverse(array_map(static fn($b) => (int)$b->score, $benchmarks)));
@@ -231,7 +236,7 @@ class dashboard implements \renderable, \templatable {
             'warm' => cache_warmer::is_ready(),
             'shieldactive' => $shield && $shield->status === 'active',
             'shieldscheduled' => $shield && $shield->status === 'scheduled',
-            'shieldname' => $shield ? format_string($shield->name) : '',
+            'shieldname' => $shield ? $shield->name : '',
             'shieldtime' => $shield ? userdate(
                 $shield->status === 'active' ? $shield->timeend : $shield->timestart,
                 get_string('strftimedatetimeshort', 'core_langconfig')

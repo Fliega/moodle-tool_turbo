@@ -183,6 +183,40 @@ final class cache_stores_test extends \advanced_testcase {
     }
 
     /**
+     * A second store that could hold a cache is offered for it. A server that does not answer is not.
+     */
+    public function test_store_suitable(): void {
+        $this->add_store('second', 'file');
+        $this->add_store('silent', 'redis', ['server' => '127.0.0.1:1']);
+        \core_cache\factory::reset();
+        $definition = \core_cache\config::instance()->get_definitions()['core/coursemodinfo'];
+        $this->assertTrue(muc_optimizer::store_suitable('core/coursemodinfo', $definition, 'second'));
+        $this->assertFalse(muc_optimizer::store_suitable('core/coursemodinfo', $definition, 'silent'));
+        $this->assertFalse(muc_optimizer::store_suitable('core/coursemodinfo', $definition, 'unknown'));
+        $this->resetDebugging();
+        \core_cache\config_writer::instance()->edit_store_instance('silent', 'redis', []);
+    }
+
+    /**
+     * Applying the plan moves the caches, and undoing it moves them back.
+     */
+    public function test_apply_and_undo(): void {
+        $this->add_store('testapcu', 'apcu');
+        \core_cache\factory::reset();
+        $before = cache_inventory::definition_mappings();
+        $plan = muc_optimizer::plan(topology_detector::STANDALONE_AIO);
+        $this->assertContains('core/string', array_column($plan['changes'], 'definition'));
+        // This cache can only be opened with the kind of database.
+        $plan['changes'][] = ['definition' => 'core/databasemeta', 'to' => ['testapcu']];
+        $result = muc_optimizer::apply($plan);
+        $this->assertSame([count($plan['changes']), []], [$result['applied'], $result['failed']]);
+        $this->assertSame(['testapcu'], cache_inventory::definition_mappings()['core/string']);
+        $this->assertSame([], muc_optimizer::plan(topology_detector::STANDALONE_AIO)['changes']);
+        $this->assertSame($result['applied'], snapshot_manager::revert_batch($result['batchid']));
+        $this->assertSame($before, cache_inventory::definition_mappings());
+    }
+
+    /**
      * The plan keeps settings and capabilities out of APCu.
      */
     public function test_plan_with_apcu(): void {

@@ -73,6 +73,8 @@ final class system_info {
                 $limitmb = intdiv((int)trim($limit), 1048576);
                 if ($limitmb > 0 && ($total === null || $limitmb < $total)) {
                     $total = $limitmb;
+                    // The host may have more free memory than the container may use.
+                    $available = $available === null ? null : min($available, $limitmb);
                 }
                 break;
             }
@@ -196,6 +198,43 @@ final class system_info {
             'internedfreemb' => intdiv((int)($strings['free_memory'] ?? 0), 1048576),
             'validate' => (bool)ini_get('opcache.validate_timestamps'),
         ];
+    }
+
+    /**
+     * PHP settings and memory caches of this process.
+     *
+     * @return array{opcache: array, apcu: bool, realpath: int, maxinputvars: int}
+     */
+    public static function runtime(): array {
+        return [
+            'opcache' => self::opcache(),
+            'apcu' => self::apcu()['enabled'],
+            'realpath' => self::ini_bytes(ini_get('realpath_cache_size')),
+            'maxinputvars' => (int)ini_get('max_input_vars'),
+        ];
+    }
+
+    /**
+     * The same facts for the web server. Cron and the command line have PHP settings of their own, usually without OPcache
+     * and APCu, so they use what a Turbo page saw last.
+     *
+     * @param bool $cli
+     * @return array|null Null when no page has been opened yet.
+     */
+    public static function web_runtime(bool $cli = CLI_SCRIPT): ?array {
+        return $cli ? \tool_turbo\local\findings::latest('runtime') : self::runtime();
+    }
+
+    /**
+     * Keeps the facts of the web server for cron. Called by the pages of the tool.
+     *
+     * @param int $maxage Seconds a stored result stays good enough.
+     */
+    public static function remember_runtime(int $maxage = HOURSECS): void {
+        $last = \tool_turbo\local\findings::latest('runtime');
+        if (!$last || $last['_time'] <= time() - $maxage) {
+            \tool_turbo\local\findings::store('runtime', self::runtime());
+        }
     }
 
     /**

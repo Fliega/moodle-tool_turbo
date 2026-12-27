@@ -31,7 +31,7 @@ defined('MOODLE_INTERNAL') || die();
 
 use tool_turbo\local\profiler\topology_detector;
 
-if ($hassiteconfig || has_capability('tool/turbo:view', context_system::instance())) {
+if ($hassiteconfig || has_any_capability(['tool/turbo:view', 'tool/turbo:examshield'], context_system::instance())) {
     $ADMIN->add('server', new admin_category('tool_turbo', get_string('pluginname', 'tool_turbo')));
     $ADMIN->add('tool_turbo', new admin_externalpage(
         'tool_turbo_dashboard',

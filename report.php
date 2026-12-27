@@ -208,6 +208,7 @@ switch ($tab) {
         break;
 }
 
+\tool_turbo\local\profiler\system_info::remember_runtime();
 \tool_turbo\event\report_viewed::fire(null, ['tab' => $tab]);
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('reports', 'tool_turbo'));

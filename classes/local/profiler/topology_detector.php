@@ -74,7 +74,7 @@ final class topology_detector {
             'container' => system_info::in_container(),
             'cpucores' => system_info::cpu_cores(),
             'rammb' => $memory['total'],
-            'apcu' => system_info::apcu()['enabled'],
+            'apcu' => !empty(system_info::web_runtime()['apcu']),
             'redis' => (bool)$redis,
             'redislocal' => $redislocal,
             'redissessions' => cache_inventory::session_handler() === 'redis',

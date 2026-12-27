@@ -46,6 +46,16 @@ class cold_cache_watch extends \core\task\scheduled_task {
             return;
         }
         if (!\tool_turbo\local\engine\cache_warmer::is_ready()) {
+            $last = \tool_turbo\local\findings::latest('warm');
+            if (
+                $last && !$last['ready'] && ($last['key'] ?? '') === \tool_turbo\local\engine\cache_warmer::revision_key()
+                    && $last['_host'] === \tool_turbo\local\profiler\system_info::hostname()
+                    && $last['_time'] > time() - HOURSECS
+            ) {
+                // For example a server that cannot reach its own public address. It would fail every two minutes.
+                mtrace('tool_turbo: the last warm-up failed, the next one follows an hour later.');
+                return;
+            }
             \tool_turbo\task\warm_caches::queue(\tool_turbo\local\engine\cache_warmer::STAGES);
             mtrace('tool_turbo: caches are cold for revision ' . \tool_turbo\local\engine\cache_warmer::revision_key()
                 . ', warm-up queued.');

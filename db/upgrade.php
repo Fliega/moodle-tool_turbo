@@ -52,5 +52,14 @@ function xmldb_tool_turbo_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026122500, 'tool', 'turbo');
     }
 
+    if ($oldversion < 2026122700) {
+        // Earlier releases mirrored some photos and lost the movement or colour profile of others.
+        if ($DB->record_exists('tool_turbo_media_log', ['status' => 'optimised'])) {
+            \core\task\manager::queue_adhoc_task(new \tool_turbo\task\repair_images());
+        }
+
+        upgrade_plugin_savepoint(true, 2026122700, 'tool', 'turbo');
+    }
+
     return true;
 }

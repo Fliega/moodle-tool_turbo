@@ -85,12 +85,33 @@ The images show the interface with invented data.
 | Moodle | 5.0 to 5.3 LTS |
 | PHP | 8.2 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested), MySQL |
-| Release | 1.0.4 (stable) |
+| Release | 1.0.6 (stable) |
 | Dependencies | None. No external services or JavaScript libraries are needed. |
 
 Optional PHP extensions: GD (media optimiser), exif (orientation of photos), APCu and Redis (cache router and Redis
 guardian), igbinary and zstd (Redis serialisation). Engines whose extension is missing switch themselves off and report
 it.
+
+## Quality
+
+Version 1.0.6, 26 December 2026:
+
+| What | How much |
+| --- | --- |
+| Unit tests | 99 tests with 539 checks on Moodle 5.3 with PostgreSQL and MariaDB |
+| Browser tests | 4 scenarios with 45 steps, in Chrome |
+| Content for the right person | 81 pages compared for 9 people with all caches moved; 92 pages compared for 4 people with lazy loading |
+| Undo | Uninstalling after all engines had run: 176 tasks, 577 settings, all cache mappings and 61 images as before |
+| Images | 60 photos of 1.2 MB in all eight orientations, 47.5 MB saved; an animated image left as it is |
+| Failures | Redis that refuses, hangs or runs out of memory; missing stores; broken folders |
+| Update | From 1.0.5 with changed images, active windows and undo records |
+
+On the test machine, moving caches to APCu gave no measurable gain: the median for a page was 242, 168 and 143 ms before and 273, 196
+and 188 ms after, within the usual variation. The database and the disk were on the same machine there. A gain can be expected
+where they are slow or remote, so measure on your own site.
+
+Not tested: a Redis cluster, several web servers, MySQL, Windows servers, and other browsers than Chrome. These figures do not replace a trial on
+your own site. The [test plan](docs/TEST_PLAN.md) has all cases, the test data and the measured times.
 
 ## Installation
 

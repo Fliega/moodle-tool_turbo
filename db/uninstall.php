@@ -30,6 +30,8 @@
  * @return bool
  */
 function xmldb_tool_turbo_uninstall(): bool {
+    global $DB;
+
     try {
         \tool_turbo\local\remediation\snapshot_manager::revert_all();
         // Originals live in the vault file area, which Moodle deletes with the plugin.
@@ -38,5 +40,7 @@ function xmldb_tool_turbo_uninstall(): bool {
         // Uninstall must not fail half way; the admin is told on the next page.
         debugging('tool_turbo: could not revert all changes on uninstall: ' . $e->getMessage(), DEBUG_NORMAL);
     }
+    // Moodle does not delete preferences together with a plugin.
+    $DB->delete_records('user_preferences', ['name' => 'tool_turbo_profileme']);
     return true;
 }

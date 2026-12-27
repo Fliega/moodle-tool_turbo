@@ -35,7 +35,7 @@ class exam_window extends \moodleform {
     protected function definition() {
         $mform = $this->_form;
         $mform->addElement('text', 'name', get_string('windowname', 'tool_turbo'), ['size' => 40]);
-        $mform->setType('name', PARAM_TEXT);
+        $mform->setType('name', PARAM_RAW_TRIMMED);
         $mform->addRule('name', null, 'required', null, 'client');
         $mform->addRule('name', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
 

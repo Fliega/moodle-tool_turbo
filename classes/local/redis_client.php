@@ -71,13 +71,13 @@ final class redis_client {
                 $context = !empty($endpoint['context']) ? ['stream' => $endpoint['context']] : [];
                 $ok = $redis->connect($host, $port, 1.0, null, 100, 1.0, $context);
             } else {
-                $ok = $redis->connect($host, $port, 1.0);
+                $ok = $redis->connect($host, $port, 1.0, null, 0, 1.0);
             }
             if ($ok && !empty($endpoint['password'])) {
                 $ok = $redis->auth($endpoint['password']);
             }
-            // A TLS connection is only proven once the server has answered.
-            if ($ok && !empty($endpoint['tls'])) {
+            // Connecting proves little: a server that hangs accepts it, too. It has to answer.
+            if ($ok) {
                 $ok = (bool)$redis->ping('Ping');
             }
             return $ok ? $redis : null;

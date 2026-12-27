@@ -25,6 +25,7 @@ In Moodle 5.1 and later, the scripts are in `public/admin/tool/turbo/cli`.
 | --- | --- |
 | `cli/benchmark.php [--store] [--format=json]` | Run the benchmark, optionally store it as a score |
 | `cli/optimize.php --dry-run` | Show what every engine would do |
+| `cli/optimize.php --dry-run --profile=cluster_lb` | The same for another topology; the stored one stays |
 | `cli/optimize.php --engines=muc,warm --apply-muc` | Run engines; `--apply-muc` applies the cache plan |
 | `cli/warm_node.php [--stages=theme,js,strings,modinfo]` | Warm this node |
 | `cli/exam_shield.php --enable --courseid=12 --duration=180` | Schedule or arm a window; also `--status` and `--disable --id=N` |
