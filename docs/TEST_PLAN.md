@@ -94,6 +94,8 @@ Do these twice: with the plan applied, and with *Lazy load images and embeds* sw
   default store. Auto: `test_undo_without_old_store`
 - [ ] TP-81 Fill Redis so that the guard moves the caches, then stop Redis for more than an hour. The caches stay on the disk until Redis has answered for an
   hour. Auto: `test_silent_redis_is_not_calm`
+- [ ] TP-82 On a running site, not with PHPUnit: map a cache to a store that answers when it is opened and refuses to be emptied, then move the cache
+  away. The page reports the failure, the change is in the list all the same, and *Undo* brings the cache back to its store.
 
 ## Images
 

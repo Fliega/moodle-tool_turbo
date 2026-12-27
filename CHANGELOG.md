@@ -19,7 +19,8 @@ Cache stores and undo:
   dataroot on a network file system is recognised as a cluster also with sessions in the database.
 - A cache that already has a store of the right kind keeps its stores. The plan replaced such mappings.
 - The setting *Apply the cache store plan automatically* said that the maintenance task applies the plan. Only `cli/optimize.php` does.
-- An undo works when the previous store was deleted, and the message names it. A change stays on record when emptying the cache failed.
+- An undo works when the previous store was deleted, and the message names it. A change stays on record when emptying the cache failed. When one request changed the
+  same store twice, the second record had a wrong previous state.
 - The Redis guard no longer moves caches back to a Redis that does not answer, and the calm hour starts again when memory use rises in between.
 - Undoing the changes of one run stopped at the first change that could not be undone. The others are undone now, and the page says how many are left.
 - Changes to a cache, store or task that no longer exists count as undone, and no longer keep other tasks paused.

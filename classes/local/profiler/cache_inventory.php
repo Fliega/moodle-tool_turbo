@@ -29,12 +29,22 @@ namespace tool_turbo\local\profiler;
  */
 final class cache_inventory {
     /**
+     * The configuration as it is saved. On a running site, the object that core reads from does not
+     * know what was changed earlier in the same request. Only the writer does.
+     *
+     * @return \core_cache\config
+     */
+    private static function config(): \core_cache\config {
+        return \core_cache\config_writer::instance();
+    }
+
+    /**
      * Store instances grouped by plugin.
      *
      * @return array<string, array> name => ['plugin' => string, 'configuration' => array, 'default' => bool]
      */
     public static function stores(): array {
-        $config = \core_cache\config::instance();
+        $config = self::config();
         $out = [];
         foreach ($config->get_all_stores() as $name => $store) {
             $out[$name] = [
@@ -75,7 +85,7 @@ final class cache_inventory {
      */
     public static function definition_mappings(): array {
         $out = [];
-        foreach (\core_cache\config::instance()->get_definition_mappings() as $mapping) {
+        foreach (self::config()->get_definition_mappings() as $mapping) {
             $out[$mapping['definition']][(int)$mapping['sort']] = $mapping['store'];
         }
         foreach ($out as &$stores) {
