@@ -34,7 +34,7 @@ use tool_turbo\local\remediation\snapshot_manager;
  * another window is still active: that window then takes over and restores them at its end.
  *
  * @package    tool_turbo
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

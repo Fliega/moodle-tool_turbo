@@ -29,7 +29,7 @@ namespace tool_turbo\local\profiler;
  * data: no user id, no query string.
  *
  * @package    tool_turbo
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -123,7 +123,8 @@ final class bottleneck_profiler {
                 [$row->pagetype, $since]
             );
             sort($times);
-            $p95 = $times ? (int)$times[(int)floor(0.95 * (count($times) - 1))] : 0;
+            // The slowest sample until there are more than twenty: a lower one could lie below the average.
+            $p95 = $times ? (int)$times[(int)ceil(0.95 * count($times)) - 1] : 0;
             $avgms = (float)$row->avgms;
             $out[] = [
                 'pagetype' => $row->pagetype,

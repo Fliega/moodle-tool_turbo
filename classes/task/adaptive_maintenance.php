@@ -20,7 +20,7 @@ namespace tool_turbo\task;
  * Database maintenance, pruning and audits, only inside quiet windows.
  *
  * @package    tool_turbo
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

@@ -26,7 +26,7 @@ use tool_turbo\local\profiler\bottleneck_profiler;
  * Output hooks. Each one is a few config reads on the hot path and never throws.
  *
  * @package    tool_turbo
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
