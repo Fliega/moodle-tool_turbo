@@ -10,54 +10,22 @@ Find out why a Moodle site is slow. Admin tool with server benchmark, OPcache an
 
 ## Description
 
-I moved the caches of my test machine to APCu, because everybody recommends it. Three pages had taken 242, 168 and 143 milliseconds. Afterwards they took 273, 196 and 188. It had brought nothing: database and disk were on the same machine and fast enough already.
+`Admin tool` `admin/tool/turbo`
 
-On your server the same step may help a lot, for example if the database is on another machine. You only know when you measure. That is what Turbo is for. It is an admin tool for people who look after a Moodle site. It shows where the time goes, suggests what to change, and remembers its changes to caches, tasks and settings so that you can take them back.
+An admin tool that shows why a Moodle site is slow, suggests what to change, and lets you take the change back. It also gets the server ready for a large online exam. You find it under Site administration > Server.
 
-**Monday: "Moodle is slow"**
+**Highlights**
 
-Open Site administration > Server > Turbo Performance Suite and press "Run benchmark". Cron does the work, and soon you have the response times of disk, database and Redis, the state of OPcache, and a score from 0 to 100. The score matters less than the list below it, "Next best actions", which starts with the most urgent one.
+- **Speed score**: a number from 0 to 100 for caching, server, database, pages and media, with the next steps that help most
+- **Benchmark**: how fast disk, database and Redis answer, and whether OPcache has enough memory
+- **Slowest pages**: which kinds of pages take the most time, and which plugin or part of Moodle causes it
+- **Cache plan**: suggests where each cache should live. Apply it, measure again, and undo it if it does not help
+- **Exam Shield**: loads the exam course into the cache before the start and pauses heavy background tasks until the exam is over
+- **Quiet hours**: learns when nobody is working and does the housekeeping then
+- **Lighter pictures**: scales down large course images and keeps the originals
+- **Server settings**: recommended values for PHP, Redis and the database, with the reason for each
 
-Look at the slowest page types too. If only one kind of page is slow, a new server will not help you much.
-
-Then change one thing and measure again. If the plan for the caches does not help, undo it.
-
-**Thursday: an exam with several hundred people**
-
-In "Exam Shield" you enter the exam course and a time window. When the window opens, Turbo checks the free capacity, loads the course, the quiz settings and the questions into the cache, and pauses heavy tasks such as automatic backups, search indexing and statistics. When the window ends, these tasks run as before. You can change the list.
-
-This does not turn a small server into a big one. It keeps the server from doing its housekeeping while everybody presses "Start attempt".
-
-**What does it do without asking me?**
-
-Four things start with the installation:
-
-- It measures one page view in a hundred, without a user id.
-- It warms the caches after they were purged.
-- It refreshes the statistics of database tables up to 2 GB in quiet hours.
-- It watches Redis and moves large caches to disk when the memory is nearly full.
-
-Each has its own switch. Moving caches by plan, scaling down course images, lazy loading, rebuilding tables and deleting old log rows wait until you turn them on.
-
-**What cannot be undone**
-
-Deleted log rows are gone. Rebuilt tables and refreshed statistics cannot be put back either, but they do not change any content. For scaled images the originals are kept.
-
-**Several web servers?**
-
-Then set "Topology" to a load-balanced cluster yourself, before you apply anything. PHP cannot see a load balancer. Otherwise the plan could choose a Redis on localhost, and each server would have its own idea of who may see what. The benchmark describes only the server on which cron runs. I have not tried Turbo on a real cluster, on MySQL or on Windows.
-
-**Before the first benchmark**
-
-Cron has to run every minute, and Moodle has to be 5.0 or newer. Turbo works without any other plugin. APCu and Redis are optional; create their cache stores in Moodle first, because Turbo does not do that. For the images PHP needs the extension GD.
-
-Recommendations for php.ini, Redis and the database are only shown. Somebody with access to the server has to enter them.
-
-Managers can read the reports. Benchmarks, changes and exam windows are for site administrators until you give these rights to somebody else. Teachers and students never see the tool.
-
-**What it records about people**
-
-Who applied a change and who planned an exam window. The Privacy API exports this and makes it anonymous on request. Pictures in submissions, quizzes and user files are never touched. The tool does not contact any service on the internet.
+*Limits: Needs Moodle 5.0 or later. Changes to php.ini, Redis and the database are only suggested. Deleted log rows cannot be brought back. Not yet tried on a cluster, on MySQL or on Windows.*
 
 ## Pictures
 
