@@ -10,7 +10,7 @@ Find out why a Moodle site is slow. Admin tool with server benchmark, OPcache an
 
 ## Description
 
-`Admin tool` `admin/tool/turbo`
+`Admin tool [admin/tool/turbo]`
 
 An admin tool that shows why a Moodle site is slow, suggests what to change, and lets you take the change back. It also gets the server ready for a large online exam. You find it under Site administration > Server.
 
