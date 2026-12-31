@@ -129,6 +129,7 @@ Do these twice: with the plan applied, and with *Lazy load images and embeds* sw
 - [ ] TP-65 With log retention on, only rows older than the setting go, and never if Moodle deletes logs itself.
 - [ ] TP-66 Start a job, change to another tab for a minute, come back. The number of waiting jobs is right within 10 seconds.
 - [ ] TP-67 Log out in a second tab while a job waits. The page leads to the login within 10 seconds, without a row of messages.
+- [ ] TP-83 Page type with two samples of 100 and 900 ms: the 95th percentile is 900 ms. *Automatic: test_percentile*
 
 ## Update and removal
 

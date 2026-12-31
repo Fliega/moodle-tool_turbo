@@ -1,4 +1,4 @@
-# Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later.
+# Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later.
 @tool @tool_turbo
 Feature: Turbo Command Center
   In order to keep Moodle fast during exams

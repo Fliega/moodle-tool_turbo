@@ -1,5 +1,10 @@
-<!-- Copyright 2026 Fliega (https://github.com/Fliega). GNU GPL v3 or later. -->
+<!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Changelog
+
+## 1.0.7 (2026-12-31)
+
+- Slow pages: with few samples, the 95th percentile could lie below the average. It is now the slowest sample until there are more than twenty.
+- Database report: the age of the oldest log entry reads well for one day too.
 
 ## 1.0.6 (2026-12-26)
 

@@ -25,7 +25,7 @@ use tool_turbo\local\profiler\bottleneck_profiler;
  *
  * @package    tool_turbo
  * @category   test
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \tool_turbo\local\profiler\bottleneck_profiler
@@ -52,5 +52,25 @@ final class bottleneck_profiler_test extends \advanced_testcase {
         $this->assertSame('core_course', $sample->component);
         $this->assertGreaterThanOrEqual(250, (int)$sample->ttfbms);
         $this->assertLessThan(60000, (int)$sample->ttfbms);
+    }
+
+    /**
+     * The 95th percentile of a few samples is never below their average.
+     */
+    public function test_percentile(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $add = static fn(string $page, int $ms) => $DB->insert_record('tool_turbo_telemetry', (object)[
+            'pagetype' => $page, 'component' => 'core', 'urlpath' => '/x.php', 'ttfbms' => $ms, 'hostname' => 'web1',
+            'timecreated' => time(),
+        ]);
+        $add('few', 100);
+        $add('few', 900);
+        foreach (range(1, 100) as $ms) {
+            $add('many', $ms);
+        }
+        $pages = array_column(bottleneck_profiler::slow_pages(time() - HOURSECS), 'p95ms', 'pagetype');
+        $this->assertSame(900, $pages['few']);
+        $this->assertSame(95, $pages['many']);
     }
 }

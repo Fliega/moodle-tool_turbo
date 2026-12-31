@@ -18,7 +18,7 @@
  * English strings for tool_turbo.
  *
  * @package    tool_turbo
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -54,7 +54,7 @@ $string['before'] = 'Before';
 $string['bloat_drafts'] = 'Draft files';
 $string['bloat_log'] = 'Standard log rows (approximate)';
 $string['bloat_loglifetime'] = 'Log lifetime (core setting)';
-$string['bloat_oldest'] = 'oldest {$a} days';
+$string['bloat_oldest'] = 'days since the oldest entry: {$a}';
 $string['bloat_sessions'] = 'Database sessions';
 $string['bloat_tasklog'] = 'Task log rows (approximate)';
 $string['bloat_tempdir'] = 'Temporary files';

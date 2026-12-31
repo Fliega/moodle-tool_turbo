@@ -62,15 +62,15 @@ Suite* and select *Run benchmark*. Cron has to run every minute. Create APCu and
 
 <br>
 
-| What | How much (version 1.0.6) |
+| What | How much (version 1.0.7; the rows marked * were measured with 1.0.6) |
 |---|---|
-| Unit tests | 126 tests with 624 checks on Moodle 5.3 with PostgreSQL and MariaDB |
-| Browser tests | 4 scenarios with 45 steps, in Chrome |
-| Content for the right person | 81 pages compared for 9 people with all caches moved; 92 pages for 4 people with lazy loading |
-| Undo | uninstalling after all engines had run: 176 tasks, 577 settings, all cache mappings and 61 images as before |
-| Images | 60 photos of 1.2 MB in all eight orientations, 47.5 MB saved; an animated image left as it is |
-| Failures | Redis that refuses, hangs or runs out of memory; missing stores; broken folders |
-| Update | from 1.0.5 with changed images, active windows and undo records |
+| Unit tests | 127 tests with 626 checks, Moodle 5.3, PostgreSQL and MariaDB |
+| Browser tests | 4 scenarios with 45 steps in Firefox on Moodle 5.3; in Chrome with version 1.0.6 |
+| Content for the right person * | 81 pages compared for 9 people with all caches moved; 92 pages for 4 people with lazy loading |
+| Undo * | uninstalling after all engines had run: 176 tasks, 577 settings, all cache mappings and 61 images as before |
+| Images * | 60 photos of 1.2 MB in all eight orientations, 47.5 MB saved; an animated image left as it is |
+| Failures * | Redis that refuses, hangs or runs out of memory; missing stores; broken folders |
+| Update * | from 1.0.5 with changed images, active windows and undo records |
 
 Also not tested: a Redis cluster, and browsers other than Chrome. The [test plan](docs/TEST_PLAN.md) has all cases and the
 measured times, so you can repeat them on your own site.

@@ -28,7 +28,7 @@ use core_external\external_value;
  * without reloading the page.
  *
  * @package    tool_turbo
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

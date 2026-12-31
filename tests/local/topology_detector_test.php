@@ -26,7 +26,7 @@ use tool_turbo\local\profiler\topology_detector;
  *
  * @package    tool_turbo
  * @category   test
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \tool_turbo\local\profiler\topology_detector
