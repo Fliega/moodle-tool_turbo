@@ -78,7 +78,9 @@ if ($options['disable']) {
         cli_error('There is no window #' . (int)$options['id']);
     }
     foreach ($windows as $w) {
-        exam_shield::disarm((int)$w->id, true);
+        if (!exam_shield::disarm((int)$w->id, true)) {
+            cli_error("Window #{$w->id} {$w->name} is over already");
+        }
         mtrace("Disarmed #{$w->id} {$w->name}");
     }
     exit(0);

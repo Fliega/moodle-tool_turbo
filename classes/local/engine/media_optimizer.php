@@ -49,8 +49,9 @@ final class media_optimizer {
         . "mod_resource/intro\nmod_url/intro\nmod_folder/intro\nmod_assign/intro\nmod_lti/intro\nmod_h5pactivity/intro";
 
     /** @var string[] Never touched, whatever the admin configures. */
-    public const FORBIDDEN_COMPONENTS = ['assignsubmission_file', 'assignfeedback_file', 'assignfeedback_editpdf', 'mod_quiz',
-        'question', 'qtype_', 'user', 'backup', 'mod_workshop', 'tool_turbo', 'mod_data', 'mod_forum/attachment'];
+    public const FORBIDDEN_COMPONENTS = ['assignsubmission_', 'assignfeedback_', 'grade', 'mod_quiz', 'question',
+        'qtype_', 'user', 'backup', 'mod_workshop', 'tool_turbo', 'mod_data', 'mod_forum/attachment',
+        'mod_lesson/essay_responses', 'mod_lesson/essay_answers'];
 
     /** @var int Files handled per run. */
     private const BATCH = 40;

@@ -332,7 +332,11 @@ final class cache_stores_test extends \advanced_testcase {
         $result = muc_optimizer::apply(['changes' => [['definition' => 'phpunit/turbo', 'to' => ['new']]]]);
         $this->assertCount(1, $result['failed']);
         $this->assertSame(['new'], cache_inventory::definition_mappings()['phpunit/turbo']);
-        $this->assertTrue($DB->record_exists('tool_turbo_snapshots', ['target' => 'phpunit/turbo', 'reverted' => 0]));
+        $change = $DB->get_record('tool_turbo_snapshots', ['target' => 'phpunit/turbo', 'reverted' => 0], '*', MUST_EXIST);
+        // The same when it is undone: the old store is back, so the change does not stay in the list.
+        snapshot_manager::revert((int)$change->id);
+        $this->assertNotSame(['new'], cache_inventory::definition_mappings()['phpunit/turbo'] ?? []);
+        $this->assertSame('1', $DB->get_field('tool_turbo_snapshots', 'reverted', ['id' => $change->id]));
         // A change that was refused is not on record.
         $result = muc_optimizer::apply(['changes' => [['definition' => 'core/string', 'to' => ['missing']]]]);
         $this->assertCount(1, $result['failed']);
@@ -422,5 +426,25 @@ final class cache_stores_test extends \advanced_testcase {
             $this->assertSame(['serializer' => 2, 'compressor' => 2], json_decode($clean->newstate, true));
         }
         $this->assertSame('"1"', $DB->get_field('tool_turbo_snapshots', 'newstate', ['id' => $other]));
+    }
+
+    /**
+     * Caches of one session or one page never get a store of the plan: they would be shared with other people.
+     */
+    public function test_plan_leaves_caches_of_one_person_alone(): void {
+        $this->add_store('testapcu', 'apcu');
+        $definitions = \core_cache\config::instance()->get_definitions();
+        foreach (topology_detector::PROFILES as $profile) {
+            $plan = muc_optimizer::plan($profile);
+            foreach ($plan['changes'] as $change) {
+                $name = $change['definition'];
+                $this->assertSame(\cache_store::MODE_APPLICATION, (int)$definitions[$name]['mode'], $name);
+            }
+            foreach ($plan['skipped'] as $skipped) {
+                if ((int)$definitions[$skipped['definition']]['mode'] !== \cache_store::MODE_APPLICATION) {
+                    $this->assertSame('skip_mode', $skipped['reason']);
+                }
+            }
+        }
     }
 }

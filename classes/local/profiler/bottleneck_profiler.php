@@ -43,7 +43,10 @@ final class bottleneck_profiler {
         if (!get_config('tool_turbo', 'profiler')) {
             return false;
         }
-        if (isloggedin() && get_user_preferences('tool_turbo_profileme', 0)) {
+        if (
+            isloggedin() && get_user_preferences('tool_turbo_profileme', 0)
+                && has_capability('tool/turbo:benchmark', \context_system::instance())
+        ) {
             return true;
         }
         $rate = max(0.0, min(100.0, (float)get_config('tool_turbo', 'samplerate')));
@@ -59,8 +62,9 @@ final class bottleneck_profiler {
         global $DB;
         // Not $PERF->starttime: this is the text form of microtime(), with the fraction first.
         $start = $_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true);
-        $pagetype = \core_text::substr((string)$page->pagetype, 0, 100);
-        $path = parse_url((string)$page->url->out_as_local_url(false), PHP_URL_PATH) ?: '';
+        $pagetype = \core_text::substr(self::without_numbers((string)$page->pagetype, '-'), 0, 100);
+        $path = $page->has_set_url() ? parse_url((string)$page->url->out_as_local_url(false), PHP_URL_PATH) : '';
+        $path = self::without_numbers((string)$path, '/');
         $DB->insert_record('tool_turbo_telemetry', (object)[
             'pagetype' => $pagetype,
             'component' => self::component_of($pagetype),
@@ -73,6 +77,37 @@ final class bottleneck_profiler {
             'hostname' => system_info::hostname(),
             'timecreated' => time(),
         ]);
+    }
+
+    /**
+     * Replaces the numbers in an address or a page type by 0.
+     *
+     * Addresses such as /user/123/profile name a person, and so does a page type that Moodle derives from them. The profiler
+     * must not know who was there.
+     *
+     * @param string $text
+     * @param string $separator Sign between the parts, / or -.
+     * @return string
+     */
+    private static function without_numbers(string $text, string $separator): string {
+        return preg_replace('~' . $separator . '\d+(?=' . $separator . '|$)~', $separator . '0', $text);
+    }
+
+    /**
+     * Cleans the numbers out of what earlier versions have stored.
+     */
+    public static function clean_stored_numbers(): void {
+        global $DB;
+        foreach (['urlpath' => '/', 'pagetype' => '-'] as $column => $separator) {
+            // Each address once: a busy site has many rows, but few different addresses.
+            $values = $DB->get_fieldset_sql("SELECT DISTINCT $column FROM {tool_turbo_telemetry}");
+            foreach ($values as $value) {
+                $clean = self::without_numbers($value, $separator);
+                if ($clean !== $value) {
+                    $DB->set_field('tool_turbo_telemetry', $column, $clean, [$column => $value]);
+                }
+            }
+        }
     }
 
     /**

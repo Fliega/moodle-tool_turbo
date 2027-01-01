@@ -1,6 +1,35 @@
 <!-- Copyright 2026 Fliega (http://fliega.com). GNU GPL v3 or later. -->
 # Changelog
 
+## 1.0.8 (2027-01-01)
+
+Exam Shield:
+
+- When cron and a person started the same window at the same moment, or after a double click, tasks could stay paused after the exam. A
+  window starts only once now. If a start breaks off, the tasks it has paused come back at the end.
+- *Stop* or *Arm now* on a page that was still open from before could start a finished window again or change the history. The page now says
+  that the window has changed in the meantime. A window that somebody else has deleted no longer leads to an error page.
+- The task that starts and ends the windows cannot be paused any more, even if it is in the list. With it in the list, no window ever ended.
+
+Privacy and rights:
+
+- The profiler stored the number of a user when it was part of the address of a page. It stores a 0 in its place. The update cleans the addresses stored
+  before.
+- *Profile my requests* stops when the person loses the right to run the benchmark.
+- Images in online text submissions, in feedback comments, in feedback of the gradebook and in lesson essays are never optimised, also if somebody adds
+  these areas to the setting. Until now, only submitted files and annotated PDFs were protected in every case.
+
+Command Center:
+
+- After a login that had ended, a button led to an error about a missing session key. It leads back to the Command Center.
+- One lost connection stopped the count of waiting jobs and opened an error message. The page goes on by itself. It no longer keeps the login
+  alive while nobody works with it.
+- A double click on *Undo* asked twice, and after going back in the browser *Undo* no longer asked at all.
+- *Undo* failed when the old store was back but emptying the cache reported an error.
+- The state of Redis follows the limit in the settings. It always used 85 %.
+- A load limit that is not a number counts as not set. Background work waited for ever.
+- Counts of one read correctly, for example "Images waiting: 1".
+
 ## 1.0.7 (2026-12-31)
 
 - Slow pages: with few samples, the 95th percentile could lie below the average. It is now the slowest sample until there are more than twenty.

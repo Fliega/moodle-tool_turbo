@@ -64,5 +64,12 @@ function xmldb_tool_turbo_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026122700, 'tool', 'turbo');
     }
 
+    if ($oldversion < 2027010100) {
+        // Earlier releases stored the number of a user when it was part of the address of a page.
+        \tool_turbo\local\profiler\bottleneck_profiler::clean_stored_numbers();
+
+        upgrade_plugin_savepoint(true, 2027010100, 'tool', 'turbo');
+    }
+
     return true;
 }

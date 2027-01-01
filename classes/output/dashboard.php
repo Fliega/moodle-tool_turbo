@@ -106,7 +106,8 @@ class dashboard implements \renderable, \templatable {
             $worst = max(array_map(static fn($r) => (int)$r['usedpercent'], $redis['status']));
             $redistext = get_string('redis_summary', 'tool_turbo', (object)['count' => count($redis['status']),
                 'used' => $worst]);
-            $redisstate = $worst >= 85 ? 'bad' : ($worst >= 70 ? 'warn' : 'good');
+            $limit = (int)get_config('tool_turbo', 'redisthreshold') ?: 85;
+            $redisstate = $worst >= $limit ? 'bad' : ($worst >= 70 ? 'warn' : 'good');
             $lost = array_column(array_filter($redis['status'], static fn($r) => !$r['reachable']), 'label');
             if ($lost) {
                 $redistext = implode(', ', $lost) . ': ' . get_string('unreachable', 'tool_turbo');

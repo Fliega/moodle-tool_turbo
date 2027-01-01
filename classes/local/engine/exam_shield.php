@@ -130,13 +130,42 @@ final class exam_shield {
      * @return bool Whether a window was deleted.
      */
     public static function delete(int $windowid): bool {
-        global $DB;
-        if (!$DB->record_exists('tool_turbo_exam_windows', ['id' => $windowid, 'status' => 'scheduled'])) {
-            return false;
+        return self::exclusively(static function () use ($windowid): bool {
+            global $DB;
+            $window = $DB->get_record('tool_turbo_exam_windows', ['id' => $windowid, 'status' => 'scheduled']);
+            if (!$window) {
+                return false;
+            }
+            if (!empty($window->batchid)) {
+                // A start that broke off has paused some tasks already.
+                self::restore_tasks($window->batchid);
+            }
+            $DB->delete_records('tool_turbo_exam_windows', ['id' => $windowid]);
+            \tool_turbo\event\exam_window_deleted::fire($windowid);
+            return true;
+        });
+    }
+
+    /**
+     * Runs one change of the windows at a time.
+     *
+     * Cron and a person can start the same window in the same second. The record of the paused tasks would then be lost, and the
+     * tasks would stay paused after the exam.
+     *
+     * @param callable $change
+     * @return mixed What the change returns.
+     * @throws \moodle_exception When another change takes too long.
+     */
+    private static function exclusively(callable $change): mixed {
+        $lock = \core\lock\lock_config::get_lock_factory('tool_turbo')->get_lock('exam_shield', 10);
+        if (!$lock) {
+            throw new \moodle_exception('errorshieldbusy', 'tool_turbo');
         }
-        $DB->delete_records('tool_turbo_exam_windows', ['id' => $windowid, 'status' => 'scheduled']);
-        \tool_turbo\event\exam_window_deleted::fire($windowid);
-        return true;
+        try {
+            return $change();
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -146,13 +175,28 @@ final class exam_shield {
      * @return array Headroom report.
      */
     public static function arm(int $windowid): array {
+        return self::exclusively(static fn() => self::arm_now($windowid));
+    }
+
+    /**
+     * Arms a window, see arm().
+     *
+     * @param int $windowid
+     * @return array Headroom result.
+     */
+    private static function arm_now(int $windowid): array {
         global $DB;
-        $window = $DB->get_record('tool_turbo_exam_windows', ['id' => $windowid], '*', MUST_EXIST);
+        $window = $DB->get_record('tool_turbo_exam_windows', ['id' => $windowid]);
+        if (!$window || !in_array($window->status, ['scheduled', 'active'], true)) {
+            throw new \moodle_exception('errorwindowchanged', 'tool_turbo');
+        }
         if ($window->status === 'active') {
             return json_decode((string)$window->headroom, true) ?: [];
         }
         $headroom = self::headroom();
-        $batch = snapshot_manager::new_batch();
+        // Stored before the first task is paused: after a crash, the next try finds the tasks that are paused already.
+        $batch = $window->batchid ?: snapshot_manager::new_batch();
+        $DB->set_field('tool_turbo_exam_windows', 'batchid', $batch, ['id' => $window->id]);
         $paused = 0;
         foreach (self::tasks_to_pause() as $classname) {
             $task = \core\task\manager::get_scheduled_task($classname);
@@ -169,7 +213,6 @@ final class exam_shield {
         $DB->update_record('tool_turbo_exam_windows', (object)[
             'id' => $window->id,
             'status' => 'active',
-            'batchid' => $batch,
             'headroom' => json_encode($headroom),
             'timestart' => min((int)$window->timestart, time()),
             'timemodified' => time(),
@@ -192,10 +235,25 @@ final class exam_shield {
      *
      * @param int $windowid
      * @param bool $cancelled True when stopped early by an admin.
+     * @return bool False when the window is over already or was deleted.
      */
-    public static function disarm(int $windowid, bool $cancelled = false): void {
+    public static function disarm(int $windowid, bool $cancelled = false): bool {
+        return self::exclusively(static fn() => self::disarm_now($windowid, $cancelled));
+    }
+
+    /**
+     * Disarms a window, see disarm().
+     *
+     * @param int $windowid
+     * @param bool $cancelled
+     * @return bool
+     */
+    private static function disarm_now(int $windowid, bool $cancelled): bool {
         global $DB;
-        $window = $DB->get_record('tool_turbo_exam_windows', ['id' => $windowid], '*', MUST_EXIST);
+        $window = $DB->get_record('tool_turbo_exam_windows', ['id' => $windowid]);
+        if (!$window || !in_array($window->status, ['scheduled', 'active'], true)) {
+            return false;
+        }
         if (!empty($window->batchid)) {
             $others = $DB->get_records_select(
                 'tool_turbo_exam_windows',
@@ -226,6 +284,7 @@ final class exam_shield {
         ]);
         \cache::make('tool_turbo', 'status')->delete('dashboard');
         \tool_turbo\event\exam_shield_disarmed::fire((int)$window->id, ['reason' => $cancelled ? 'cancelled' : 'ended']);
+        return true;
     }
 
     /**
@@ -257,7 +316,13 @@ final class exam_shield {
         $now = time();
         $armed = 0;
         $disarmed = 0;
-        foreach ($DB->get_records_select('tool_turbo_exam_windows', "status = 'active' AND timeend <= ?", [$now]) as $w) {
+        // A planned window with a batch is one whose start broke off. It has paused tasks as well.
+        $ended = $DB->get_records_select(
+            'tool_turbo_exam_windows',
+            "timeend <= ? AND (status = 'active' OR (status = 'scheduled' AND batchid IS NOT NULL))",
+            [$now]
+        );
+        foreach ($ended as $w) {
             try {
                 self::disarm((int)$w->id);
                 $disarmed++;
@@ -361,7 +426,11 @@ final class exam_shield {
         $out = [];
         foreach ($list as $line) {
             $class = '\\' . ltrim(trim($line), '\\');
-            if ($class !== '\\' && \core\task\manager::get_scheduled_task($class)) {
+            // The clock of the windows must go on, or no window would ever end.
+            if ($class === '\\' || $class === '\tool_turbo\task\exam_shield_watch') {
+                continue;
+            }
+            if (\core\task\manager::get_scheduled_task($class)) {
                 $out[] = $class;
             }
         }

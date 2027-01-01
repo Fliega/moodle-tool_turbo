@@ -32,11 +32,15 @@
 import Ajax from 'core/ajax';
 import Notification from 'core/notification';
 import {add as addToast} from 'core/toast';
+import {prefetchStrings, prefetchTemplates} from 'core/prefetch';
 import {getString} from 'core/str';
 import 'core/copy_to_clipboard';
 
 /** @type {number} Poll interval in milliseconds. */
 const POLL = 10000;
+
+/** @type {number} Longest wait for an answer in milliseconds. */
+const TIMEOUT = 30000;
 
 /** @type {number} Stop polling after this many attempts (about 15 minutes). */
 const MAXPOLLS = 90;
@@ -47,20 +51,34 @@ const MAXPOLLS = 90;
  * @param {HTMLElement} root
  */
 const bindConfirmations = (root) => {
+    let confirmed = null;
+    let opening = false;
     root.addEventListener('submit', async(e) => {
         const form = e.target.closest('form[data-tturbo-confirm]');
-        if (!form || form.dataset.tturboConfirmed === '1') {
+        if (!form) {
+            return;
+        }
+        if (form === confirmed) {
+            // One question for each time: the browser may bring this page back as it was.
+            confirmed = null;
             return;
         }
         e.preventDefault();
+        if (opening) {
+            return;
+        }
+        opening = true;
         try {
             const title = await getString('confirm', 'core');
-            await Notification.saveCancelPromise(title, form.dataset.tturboConfirm, title);
-            form.dataset.tturboConfirmed = '1';
-            // Resubmit in a new task: browsers ignore requestSubmit() while a submit event is still dispatching.
-            window.setTimeout(() => form.requestSubmit(), 0);
-        } catch {
-            // Cancelled: nothing to do.
+            await Notification.saveCancel(title, form.dataset.tturboConfirm, title, () => {
+                confirmed = form;
+                // Resubmit in a new task: browsers ignore requestSubmit() while a submit event is still dispatching.
+                window.setTimeout(() => form.requestSubmit(), 0);
+            }, () => undefined, {triggerElement: e.submitter});
+        } catch (error) {
+            Notification.exception(error);
+        } finally {
+            opening = false;
         }
     });
 };
@@ -86,7 +104,14 @@ const pollQueue = (root) => {
         }
         polls++;
         try {
-            const [status] = await Promise.all(Ajax.call([{methodname: 'tool_turbo_get_status', args: {}}]));
+            // Asking does not count as activity, so an open page does not keep the login alive.
+            const [status] = await Promise.all(Ajax.call(
+                [{methodname: 'tool_turbo_get_status', args: {}}],
+                true,
+                true,
+                true,
+                TIMEOUT
+            ));
             if (status.queued < queued) {
                 addToast(await getString('jobfinished', 'tool_turbo'));
             }
@@ -98,8 +123,16 @@ const pollQueue = (root) => {
                 return;
             }
         } catch (err) {
-            Notification.exception(err);
-            return;
+            if (['servicerequireslogin', 'invalidsesskey', 'requireloginerror'].includes(err?.errorcode)) {
+                // The login has ended. The page itself leads to the login, and back here afterwards.
+                window.location.reload();
+                return;
+            }
+            if (err?.errorcode) {
+                Notification.exception(err);
+                return;
+            }
+            // Only the connection: the next try may work again.
         }
         if (polls < MAXPOLLS) {
             window.setTimeout(tick, POLL);
@@ -134,6 +167,8 @@ export const init = (selector) => {
     if (!root) {
         return;
     }
+    prefetchStrings('core', ['confirm', 'cancel']);
+    prefetchTemplates(['core/modal_save_cancel']);
     bindConfirmations(root);
     pollQueue(root);
     bindTopology(root);

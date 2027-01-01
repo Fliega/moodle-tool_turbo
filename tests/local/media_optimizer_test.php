@@ -310,6 +310,13 @@ final class media_optimizer_test extends \advanced_testcase {
     public function test_protected_areas(): void {
         $this->resetAfterTest();
         $this->assertTrue(media_optimizer::is_forbidden('assignsubmission_file', 'submission_files'));
+        // Pictures that learners put into their texts, and pictures in the feedback to them.
+        $this->assertTrue(media_optimizer::is_forbidden('assignsubmission_onlinetext', 'submissions_onlinetext'));
+        $this->assertTrue(media_optimizer::is_forbidden('assignfeedback_comments', 'feedback'));
+        $this->assertTrue(media_optimizer::is_forbidden('grade', 'feedback'));
+        $this->assertTrue(media_optimizer::is_forbidden('mod_lesson', 'essay_answers'));
+        $this->assertTrue(media_optimizer::is_forbidden('mod_lesson', 'essay_responses'));
+        $this->assertFalse(media_optimizer::is_forbidden('mod_lesson', 'page_contents'));
         $this->assertTrue(media_optimizer::is_forbidden('question', 'questiontext'));
         $this->assertTrue(media_optimizer::is_forbidden('user', 'draft'));
         $this->assertFalse(media_optimizer::is_forbidden('mod_page', 'content'));

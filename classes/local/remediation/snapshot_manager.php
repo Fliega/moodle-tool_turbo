@@ -126,9 +126,16 @@ final class snapshot_manager {
             $previous = json_decode($snap->previousstate, true);
             if ($snap->actiontype === 'muc_mapping') {
                 // Without a store that was deleted since then. With none left, the cache uses the default store.
-                $previous = array_intersect((array)$previous, array_keys(cache_inventory::stores()));
+                $previous = array_values(array_intersect((array)$previous, array_keys(cache_inventory::stores())));
             }
-            self::write_state($snap->actiontype, $snap->target, $previous);
+            try {
+                self::write_state($snap->actiontype, $snap->target, $previous);
+            } catch (\Throwable $e) {
+                // When only emptying the cache failed, the old state is back all the same.
+                if (self::read_state($snap->actiontype, $snap->target) != $previous) {
+                    throw new \moodle_exception('errorapply', 'tool_turbo', '', $e->getMessage());
+                }
+            }
         }
         $DB->update_record('tool_turbo_snapshots', (object)['id' => $snap->id, 'reverted' => 1, 'timereverted' => time()]);
         \tool_turbo\event\change_reverted::fire((int)$snap->id, ['actiontype' => $snap->actiontype, 'target' => $snap->target]);

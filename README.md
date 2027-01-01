@@ -62,10 +62,11 @@ Suite* and select *Run benchmark*. Cron has to run every minute. Create APCu and
 
 <br>
 
-| What | How much (version 1.0.7; the rows marked * were measured with 1.0.6) |
+| What | How much (version 1.0.8; the rows marked * were measured with 1.0.6) |
 |---|---|
-| Unit tests | 127 tests with 626 checks, Moodle 5.3, PostgreSQL and MariaDB |
-| Browser tests | 4 scenarios with 45 steps in Firefox on Moodle 5.3; in Chrome with version 1.0.6 |
+| Unit tests | 138 tests with 723 checks, Moodle 5.3, PostgreSQL and MariaDB |
+| Browser tests | 9 scenarios with 122 steps in Chrome on Moodle 5.3; 4 of them in Firefox with version 1.0.7 |
+| JavaScript tests | 8 tests in Node.js 22 for the Command Center |
 | Content for the right person * | 81 pages compared for 9 people with all caches moved; 92 pages for 4 people with lazy loading |
 | Undo * | uninstalling after all engines had run: 176 tasks, 577 settings, all cache mappings and 61 images as before |
 | Images * | 60 photos of 1.2 MB in all eight orientations, 47.5 MB saved; an animated image left as it is |
