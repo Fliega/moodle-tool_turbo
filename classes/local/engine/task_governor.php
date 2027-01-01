@@ -40,13 +40,22 @@ final class task_governor {
     public const HISTORY_DAYS = 30;
 
     /**
+     * Load per core above which background work waits. Anything that is no number counts as not set.
+     *
+     * @return float
+     */
+    public static function load_limit(): float {
+        return (float)get_config('tool_turbo', 'maxloadpercore') ?: 0.8;
+    }
+
+    /**
      * Whether background work should stop right now.
      *
      * @param bool $ignoreshield True for work that is part of Exam Shield itself (the pre-warm).
      * @return bool
      */
     public static function should_pause(bool $ignoreshield = false): bool {
-        $limit = (float)(get_config('tool_turbo', 'maxloadpercore') ?: 0.8);
+        $limit = self::load_limit();
         $load = system_info::load_per_core();
         if ($load !== null && $load > $limit) {
             return true;

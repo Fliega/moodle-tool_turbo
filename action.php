@@ -33,6 +33,10 @@ use core\output\notification;
 use tool_turbo\local\remediation\snapshot_manager;
 
 require_login(null, false);
+if (optional_param('action', '', PARAM_ALPHA) === '') {
+    // Somebody whose login had ended comes back here without the button that was pressed.
+    redirect(new moodle_url('/admin/tool/turbo/index.php'));
+}
 require_sesskey();
 $context = context_system::instance();
 $PAGE->set_context($context);

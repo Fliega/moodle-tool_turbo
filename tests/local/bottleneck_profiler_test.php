@@ -73,4 +73,70 @@ final class bottleneck_profiler_test extends \advanced_testcase {
         $this->assertSame(900, $pages['few']);
         $this->assertSame(95, $pages['many']);
     }
+
+    /**
+     * Addresses with a number in the path do not tell who was there.
+     */
+    public function test_address_names_nobody(): void {
+        global $DB;
+        $this->resetAfterTest();
+        foreach (['/user/4711/profile', '/course/12', '/mod/page/view2.php'] as $address) {
+            $page = new \moodle_page();
+            $page->set_url($address, ['id' => 4711]);
+            bottleneck_profiler::record($page);
+        }
+        bottleneck_profiler::record(new \moodle_page());
+        $this->assertDebuggingNotCalled();
+        $this->assertEqualsCanonicalizing(
+            ['/user/0/profile', '/course/0', '/mod/page/view2.php', ''],
+            $DB->get_fieldset('tool_turbo_telemetry', 'urlpath', [])
+        );
+        $types = $DB->get_fieldset('tool_turbo_telemetry', 'pagetype', []);
+        $this->assertSame([], array_diff(['user-0-profile', 'course-0', 'mod-page-view2'], $types));
+    }
+
+    /**
+     * The update cleans what earlier versions have stored, and leaves the other addresses alone.
+     */
+    public function test_stored_addresses_are_cleaned(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $row = ['component' => 'core_user', 'ttfbms' => 20, 'hostname' => 'web1', 'timecreated' => time()];
+        $rows = [
+            ['/user/4711/profile', 'user-4711-profile'],
+            ['/user/4711/profile', 'user-4711-profile'],
+            ['/user/12', 'user-12'],
+            ['/mod/page/view2.php', 'mod-page-view2'],
+        ];
+        foreach ($rows as [$path, $type]) {
+            $DB->insert_record('tool_turbo_telemetry', (object)($row + ['urlpath' => $path, 'pagetype' => $type]));
+        }
+        bottleneck_profiler::clean_stored_numbers();
+        $this->assertEqualsCanonicalizing(
+            ['/user/0/profile', '/user/0/profile', '/user/0', '/mod/page/view2.php'],
+            $DB->get_fieldset('tool_turbo_telemetry', 'urlpath', [])
+        );
+        $this->assertEqualsCanonicalizing(
+            ['user-0-profile', 'user-0-profile', 'user-0', 'mod-page-view2'],
+            $DB->get_fieldset('tool_turbo_telemetry', 'pagetype', [])
+        );
+    }
+
+    /**
+     * "Profile my requests" ends with the right to use it.
+     */
+    public function test_profile_my_requests_needs_the_right(): void {
+        $this->resetAfterTest();
+        set_config('samplerate', 0, 'tool_turbo');
+        $user = $this->getDataGenerator()->create_user();
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('tool/turbo:benchmark', CAP_ALLOW, $roleid, SYSCONTEXTID);
+        role_assign($roleid, $user->id, SYSCONTEXTID);
+        $this->setUser($user);
+        $this->assertFalse(bottleneck_profiler::should_sample());
+        set_user_preference('tool_turbo_profileme', 1);
+        $this->assertTrue(bottleneck_profiler::should_sample());
+        role_unassign($roleid, $user->id, SYSCONTEXTID);
+        $this->assertFalse(bottleneck_profiler::should_sample());
+    }
 }

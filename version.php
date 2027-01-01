@@ -30,8 +30,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'tool_turbo';
-$plugin->version   = 2026123105;
-$plugin->release   = '1.0.7';
+$plugin->version   = 2027010100;
+$plugin->release   = '1.0.8';
 $plugin->requires  = 2025041400; // Moodle 5.0.
 $plugin->supported = [500, 503];
 $plugin->maturity  = MATURITY_STABLE;

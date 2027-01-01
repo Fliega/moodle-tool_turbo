@@ -33,6 +33,13 @@ vendor/bin/phpunit --testsuite tool_turbo_testsuite
 php admin/tool/behat/cli/run.php --tags=@tool_turbo
 ```
 
+The tests for the JavaScript in `amd/src` need neither Moodle nor a browser, only Node.js 22.15 or later. From the folder of the
+plugin:
+
+```bash
+node --test 'tests/js/*.test.mjs'
+```
+
 The [test plan](docs/TEST_PLAN.md) has the cases for a check by hand, a script that creates the test data, and the real test. Add a case
 for every fault you repair.
 

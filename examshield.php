@@ -37,8 +37,22 @@ $action = optional_param('action', '', PARAM_ALPHA);
 if ($action !== '') {
     require_sesskey();
     $id = required_param('id', PARAM_INT);
+    try {
+        // Cron or another person may have been quicker than the button on this page.
+        $headroom = $action === 'arm' ? exam_shield::arm($id) : [];
+        $changed = match ($action) {
+            'disarm' => exam_shield::disarm($id, true),
+            'delete' => exam_shield::delete($id),
+            default => true,
+        };
+        $problem = $changed ? '' : get_string('errorwindowchanged', 'tool_turbo');
+    } catch (moodle_exception $e) {
+        $problem = $e->getMessage();
+    }
+    if ($problem !== '') {
+        redirect($url, $problem, null, \core\output\notification::NOTIFY_ERROR);
+    }
     if ($action === 'arm') {
-        $headroom = exam_shield::arm($id);
         redirect(
             $url,
             get_string($headroom['ok'] ? 'shieldarmed' : 'shieldarmedwarn', 'tool_turbo'),
@@ -46,10 +60,8 @@ if ($action !== '') {
             $headroom['ok'] ? \core\output\notification::NOTIFY_SUCCESS : \core\output\notification::NOTIFY_WARNING
         );
     } else if ($action === 'disarm') {
-        exam_shield::disarm($id, true);
         redirect($url, get_string('shielddisarmed', 'tool_turbo'), null, \core\output\notification::NOTIFY_SUCCESS);
     } else if ($action === 'delete') {
-        exam_shield::delete($id);
         redirect($url, get_string('deleted'), null, \core\output\notification::NOTIFY_SUCCESS);
     }
 }

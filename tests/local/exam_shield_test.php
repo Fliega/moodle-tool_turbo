@@ -230,4 +230,82 @@ final class exam_shield_test extends \advanced_testcase {
         $id = exam_shield::schedule(' Maths & "Stats": p<0.05 ', [], time() + HOURSECS, time() + 2 * HOURSECS);
         $this->assertSame('Maths & "Stats": p<0.05', $DB->get_field('tool_turbo_exam_windows', 'name', ['id' => $id]));
     }
+
+    /**
+     * A window whose start broke off after some tasks were paused.
+     *
+     * @param int $start
+     * @param int $end
+     * @return int
+     */
+    private function broken_start(int $start, int $end): int {
+        global $DB;
+        $id = exam_shield::schedule('Klausur Statistik', [], $start, $end);
+        $DB->set_field('tool_turbo_exam_windows', 'batchid', 'broken-start', ['id' => $id]);
+        \tool_turbo\local\remediation\snapshot_manager::apply(
+            'task_state',
+            '\core\task\automated_backup_task',
+            ['disabled' => true],
+            'exam_shield',
+            'broken-start'
+        );
+        $this->assertTrue($this->backup_paused());
+        return $id;
+    }
+
+    /**
+     * When a start breaks off, the tasks that are paused already come back at the end, after a deletion and after a missed end.
+     */
+    public function test_start_that_broke_off(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $id = $this->broken_start(time() - 60, time() + 3600);
+        $this->assertSame(1, exam_shield::tick()['armed']);
+        $this->assertTrue(exam_shield::disarm($id, true));
+        $this->assertFalse($this->backup_paused());
+
+        $this->assertTrue(exam_shield::delete($this->broken_start(time() + 60, time() + 3600)));
+        $this->assertFalse($this->backup_paused());
+
+        $this->broken_start(time() - 3600, time() - 60);
+        $this->assertSame(['armed' => 0, 'disarmed' => 1], exam_shield::tick());
+        $this->assertFalse($this->backup_paused());
+    }
+
+    /**
+     * A page that is still open from before the exam changes nothing any more.
+     */
+    public function test_buttons_of_an_old_page(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $id = exam_shield::schedule('Klausur Statistik', [], time() - 60, time() + 3600);
+        exam_shield::arm($id);
+        $this->assertFalse(exam_shield::delete($id));
+        $this->end_window($id);
+        $sink = $this->redirectEvents();
+        $this->assertFalse(exam_shield::disarm($id, true));
+        $this->assertSame('finished', $DB->get_field('tool_turbo_exam_windows', 'status', ['id' => $id]));
+        foreach ([$id, 987654] as $gone) {
+            try {
+                exam_shield::arm($gone);
+                $this->fail('The window was started');
+            } catch (\moodle_exception $e) {
+                $this->assertSame('errorwindowchanged', $e->errorcode);
+            }
+        }
+        $this->assertSame([], $sink->get_events());
+        $this->assertFalse($this->backup_paused());
+        $this->assertFalse(exam_shield::disarm(987654));
+    }
+
+    /**
+     * The list of tasks may be wrong, but it never pauses the task that ends the windows.
+     */
+    public function test_wrong_list_of_tasks(): void {
+        $this->resetAfterTest();
+        set_config('examtasks', "\\tool_turbo\\task\\exam_shield_watch\n tool_turbo\\task\\exam_shield_watch \n\nnonsense\n"
+            . "core\\task\\badges_cron_task\n\\core\\task\\badges_cron_task", 'tool_turbo');
+        $this->assertSame(['\core\task\badges_cron_task'], exam_shield::tasks_to_pause());
+    }
 }

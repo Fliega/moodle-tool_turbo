@@ -38,7 +38,8 @@ php admin/tool/turbo/tests/fixtures/real_site.php --learners=300 --photos=60 --l
 |---|---|---|
 | Unit tests | `vendor/bin/phpunit --testsuite tool_turbo_testsuite` | no failures |
 | One test | `vendor/bin/phpunit --filter test_batch_goes_on` | OK |
-| Browser | `php admin/tool/behat/cli/run.php --tags=@tool_turbo` | 4 scenarios passed |
+| Browser | `php admin/tool/behat/cli/run.php --tags=@tool_turbo` | 9 scenarios passed |
+| JavaScript | `node --test 'tests/js/*.test.mjs'` in the folder of the plugin, Node.js 22.15 or later | fail 0 |
 | Code | `moodle-plugin-ci phpcs --max-warnings 0`, also `phplint`, `phpmd`, `phpdoc`, `validate`, `savepoints`, `mustache`, `grunt` | no error, no warning |
 
 ## Short round
@@ -59,6 +60,17 @@ php admin/tool/turbo/tests/fixtures/real_site.php --learners=300 --photos=60 --l
   they lead to the login page.
 - [ ] TP-10 `php admin/tool/turbo/cli/warm_node.php --check; echo $?` prints `ready` and 0. Purge all caches: `cold` and 1.
 
+## People with one right
+
+Create two roles in the system context: "Turbo viewer" with `tool/turbo:view` and "Exam planner" with `tool/turbo:examshield`.
+
+- [ ] TP-87 Mary Brindlewood is a viewer. She opens the Command Center and the reports, but not Exam Shield. She sends the form of *Run benchmark*
+  that she copied from an administrator, with her own session key: refused, no job waits. Auto: `rights_and_interruptions.feature`
+- [ ] TP-88 Tomash O'Greenaway is a planner. He schedules and stops a window, and neither the Command Center nor a report opens. Auto:
+  `rights_and_interruptions.feature`
+- [ ] TP-89 Somebody with `tool/turbo:benchmark` turns on *Profile my requests* and then loses the role. Their pages are no longer measured. Auto:
+  `test_profile_my_requests_needs_the_right`
+
 ## Nobody sees what belongs to another person
 
 Do these twice: with the plan applied, and with *Lazy load images and embeds* switched on.
@@ -73,6 +85,12 @@ Do these twice: with the plan applied, and with *Lazy load images and embeds* sw
 - [ ] TP-25 Send a form as two people at the same time. Neither gets "Your session has expired".
 - [ ] TP-26 A quiz attempt, the login and the administration have no lazy images. Auto: `frontend_runtime_test`
 - [ ] TP-27 Download a file of 200 MB and an export while lazy loading is on. Size and content are right.
+- [ ] TP-84 Turn on *Profile my requests* as the administrator and open your profile, a course and the participants. *Slowest pages* shows the
+  addresses without the number of a person or a course. Auto: `test_address_names_nobody`
+- [ ] TP-85 Apply the plan for each topology. Caches of a session or of one page request are listed as skipped, never as moved. Auto:
+  `test_plan_leaves_caches_of_one_person_alone`
+- [ ] TP-86 Open the Command Center as the administrator, then as somebody who has only `tool/turbo:view`. The second person sees the same
+  figures, but no buttons and no profiling of the first one. Auto: `test_command_center_of_two_people`
 
 ## Cache stores (administrator)
 
@@ -107,6 +125,9 @@ Do these twice: with the plan applied, and with *Lazy load images and embeds* sw
 - [ ] TP-45 Name a transparent PNG file `logo.jpg` and a photo `photo.png`, both wider than 1920 pixels, and optimise them. Both open in the browser, and the
   logo is still transparent. Auto: `test_wrong_name`, `test_repair_wrong_name`
 - [ ] TP-46 Start an exam window and update from 1.0.5. The task that restores images waits and says so; it runs after the window. Auto: `test_repair_waits`
+- [ ] TP-90 Add `assignsubmission_onlinetext/submissions_onlinetext`, `assignfeedback_comments/feedback`, `grade/feedback` and
+  `mod_lesson/essay_answers` to the areas. A learner hands in an online text with a photo of 4 MB. After the optimisation the photo has the same
+  size as before. Auto: `test_protected_areas`
 
 ## Exam Shield
 
@@ -116,6 +137,13 @@ Do these twice: with the plan applied, and with *Lazy load images and embeds* sw
 - [ ] TP-53 Switch *Enable Turbo* off. The page says so, no scheduled window starts, and an active one ends on time.
 - [ ] TP-54 A window whose time passed while cron was not running does not start late.
 - [ ] TP-55 The capacity check shows the OPcache of the web server also in the output of cron.
+- [ ] TP-91 Open Exam Shield in two tabs. Press *Arm now* in both, then *Stop* in both. The second *Stop* says that the window has changed, the
+  history has one entry for each, and all tasks run again. Auto: `test_buttons_of_an_old_page`
+- [ ] TP-92 Delete a planned window in one tab and press *Arm now* in the other. A message, no error page. Auto: `rights_and_interruptions.feature`
+- [ ] TP-93 Stop the PHP process while a window starts, after the first task was paused. Cron finishes the start, and at the end every task runs
+  again. The same if the window is deleted, or its time has passed. Auto: `test_start_that_broke_off`
+- [ ] TP-94 Put `\tool_turbo\task\exam_shield_watch`, an empty line and a word that is no task into the list. The window ends on time. Auto:
+  `test_wrong_list_of_tasks`
 
 ## Tasks and command line
 
@@ -128,8 +156,20 @@ Do these twice: with the plan applied, and with *Lazy load images and embeds* sw
   not every two minutes. The same with two servers that run cron. Auto: `test_failed_warm_up_waits_on_each_server`
 - [ ] TP-65 With log retention on, only rows older than the setting go, and never if Moodle deletes logs itself.
 - [ ] TP-66 Start a job, change to another tab for a minute, come back. The number of waiting jobs is right within 10 seconds.
-- [ ] TP-67 Log out in a second tab while a job waits. The page leads to the login within 10 seconds, without a row of messages.
+- [ ] TP-67 Log out in a second tab while a job waits. The page leads to the login within 10 seconds, without a row of messages. Auto: `dashboard.test.mjs`
 - [ ] TP-83 Page type with two samples of 100 and 900 ms: the 95th percentile is 900 ms. *Automatic: test_percentile*
+- [ ] TP-95 Write nonsense into every setting of the plugin with `admin/cli/cfg.php`. The Command Center, the topology page and a course open, and
+  no image, cache or task is changed. Auto: `test_nonsense_in_every_setting`
+- [ ] TP-96 Set the limit of Redis to 90 with a store that is 87 % full. The Command Center shows a warning, with 85 an alarm. Auto:
+  `test_redis_limit_on_the_command_center`
+
+## Interruptions in the browser
+
+- [ ] TP-97 End the session of the administrator, then press *Run benchmark* and log in. The Command Center opens without an error, and the next
+  click starts the job. Auto: `rights_and_interruptions.feature`
+- [ ] TP-98 While a job waits, switch the network off for two minutes, or let the server answer with 503. No message appears, and the count goes on
+  after the network is back. Auto: `dashboard.test.mjs`
+- [ ] TP-99 Click twice on *Undo*: one question. Confirm it, go back in the browser and click again: it asks again. Auto: `dashboard.test.mjs`
 
 ## Update and removal
 
